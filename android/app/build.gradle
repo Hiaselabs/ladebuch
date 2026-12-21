@@ -1,0 +1,53 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Die Build-Nummer von GitHub Actions wird zur Versionsnummer, damit jedes Release ein Update ist.
+def runNo = (System.getenv('VERSION_CODE') ?: '0').toInteger()
+def keyPass = System.getenv('KEYSTORE_PASSWORD') ?: 'ladebuch-hiaselabs'
+
+android {
+    namespace 'io.github.hiaselabs.ladebuch'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.hiaselabs.ladebuch'
+        minSdk 29
+        targetSdk 35
+        versionCode runNo + 1
+        versionName "1.0.${runNo}"
+    }
+
+    signingConfigs {
+        release {
+            storeFile rootProject.file('ladebuch.jks')
+            storePassword keyPass
+            keyAlias 'ladebuch'
+            keyPassword keyPass
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    sourceSets {
+        main {
+            // Die Web-App aus docs/ wird 1:1 in die APK gepackt.
+            assets.srcDirs += [rootProject.file('../docs')]
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+}

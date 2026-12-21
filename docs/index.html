@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ladebuch</title>
+<meta name="claude:search" content="Ladebuch ist ein Lade-Tagebuch fürs Elektroauto: Ladungen mit Datum und kWh eintragen und als Daheim, Arbeit oder Sonstiges einordnen, auch aus einem Screenshot der Wallbox-App. Die Auswertung zeigt Monat, Jahr und Gesamt mit gestapelten Säulen, Anteilen und kumuliertem Verlauf. Dunkelblauer Kopfbereich mit Schnell-Erfassung, darunter Diagramme und eine Liste. Auch bekannt als Ladelog, Ladeprotokoll oder kWh-Tracker.">
+<meta name="theme-color" content="#0b1f4b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#070f26);--band:light-dark(#0b1f4b,#0d1d47);--soft:light-dark(#f2f4f8,#0b1636);--ink:light-dark(#121826,#eef1f8);--ink2:light-dark(#5b6477,#a3adc4);--line:light-dark(#e6e8ee,#1f2c52);--axis:light-dark(#c2c7d2,#3c4a72);--btn:light-dark(#fff,#18295a);--btnInk:light-dark(#121826,#fff);--acc:#e0115f;--home:light-dark(#257de0,#338ced);--work:light-dark(#f47230,#e76624);--other:light-dark(#00b894,#00a888);--tip:light-dark(#fff,#13214a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+.apk .web{display:none!important}.app{display:none!important}.apk .app{display:revert!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.num{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.05;margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+.muted{color:var(--ink2)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.scroll{overflow-x:auto}
+.ic{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--c);flex:none}
+.ic svg{width:17px;height:17px;fill:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff}
+.top .wrap{display:grid;gap:18px 56px;padding-block:18px 28px}
+.brand{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;grid-column:1/-1}
+.brand svg{width:26px;height:26px;fill:var(--acc)}
+.brand h1{font-size:32px}
+.mode{margin-left:auto;font-size:13px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.12);white-space:nowrap}
+.lbl{font-size:14px;color:rgba(255,255,255,.75);margin:0 0 8px}
+.days{display:flex;gap:8px;padding:2px 2px 6px;margin:0 -2px 14px;scrollbar-width:none}
+.days::-webkit-scrollbar{display:none}
+.day{flex:none;min-width:62px;min-height:62px;padding:7px 8px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;display:grid;justify-items:center;gap:1px;text-align:center;position:relative}
+.day b{font-size:14px;font-weight:600}
+.day span{font-size:13px;opacity:.8}
+.day i{font-style:normal;font-size:12px;min-height:16px;display:flex;align-items:center;gap:3px;opacity:.9}
+.day i em{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.day.on{background:#fff;color:#0b1f4b;border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
+.day input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.kwhbox{position:relative;display:block;margin-bottom:16px}
+.kwhbox input{width:100%;font:700 44px/1 "Red Hat Display",system-ui,sans-serif;padding:12px 84px 12px 18px;border:0;border-radius:16px;background:var(--btn);color:var(--btnInk)}
+.kwhbox input::placeholder{color:#9aa3b5}
+.kwhbox span{position:absolute;right:18px;top:50%;transform:translateY(-50%);font:600 20px "Red Hat Display",sans-serif;color:#7a8497;pointer-events:none}
+.kwhbox.bad input{box-shadow:0 0 0 3px var(--acc)}
+.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cat{border:0;border-radius:16px;background:var(--btn);color:var(--btnInk);min-height:84px;display:grid;justify-items:center;align-content:center;gap:6px;font-weight:600;font-size:15px;transition:transform .08s}
+.cat .ic{width:36px;height:36px}.cat .ic svg{width:20px;height:20px}
+.cat:active{transform:scale(.96)}
+.side h2{font-size:22px;margin-bottom:10px}
+.dl{display:grid;gap:6px;margin-bottom:14px}
+.dl button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:rgba(255,255,255,.08);border:0;border-radius:12px;padding:8px 12px;color:#fff;min-height:48px}
+.dl button .ic{width:26px;height:26px}.dl button .ic svg{width:15px;height:15px}
+.dl button b{margin-left:auto;font-family:"Red Hat Display",sans-serif;font-size:18px}
+.dl p{margin:0;color:rgba(255,255,255,.7);font-size:15px}
+.ghost{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:10px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-weight:600}
+.ghost svg{width:20px;height:20px;fill:currentColor}
+.hint{font-size:14px;color:rgba(255,255,255,.7);margin:10px 0 0}
+@media(min-width:900px){.top .wrap{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:start}.brand h1{font-size:40px}.side{padding-top:28px}}
+</style>
+<header class="top">
+ <div class="wrap">
+  <div class="brand">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 4 13.6h6.6L9.5 22 20 9.8h-6.8z"/></svg>
+   <h1>Ladebuch</h1>
+   <span class="mode" id="mode">Verbinde …</span>
+  </div>
+  <section aria-label="Ladung eintragen">
+   <p class="lbl" id="dayLbl">Wann hast du geladen?</p>
+   <div class="days scroll" id="days" role="group" aria-labelledby="dayLbl"></div>
+   <label class="kwhbox" id="kwhBox" for="kwh"><span class="vh">Geladene Energie in kWh</span>
+    <input id="kwh" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0">
+    <span aria-hidden="true">kWh</span>
+   </label>
+   <p class="lbl">Wo? Antippen speichert sofort.</p>
+   <div class="cats" id="cats"></div>
+  </section>
+  <section class="side" aria-labelledby="selT">
+   <h2 id="selT">Heute</h2>
+   <div class="dl" id="dayList"></div>
+   <button class="ghost" id="impBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm2 0v9.6l3.3-3.3a1 1 0 0 1 1.4 0l3.3 3.3 1.8-1.8a1 1 0 0 1 1.4 0l.8.8V5zm9.5 4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>Aus Screenshot oder Text übernehmen</button>
+   <p class="hint">Screenshot der Monatsliste deiner Lade-App rein, Ort pro Tag antippen, fertig.</p>
+  </section>
+ </div>
+</header>
+
+<style>
+.note{background:var(--soft);border-radius:14px;padding:12px 16px;margin:18px 0 0;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.note[hidden]{display:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.btn.pri{background:var(--band);border-color:var(--band);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+main.wrap{display:grid;gap:8px 56px;padding-bottom:40px}
+@media(min-width:1000px){main.wrap{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}#notes{grid-column:1/-1}}
+</style>
+<main class="wrap">
+ <div id="notes">
+  <p class="note" id="demoNote" hidden><span><b>Beispieldaten</b> – erfunden, nichts davon wird gespeichert.</span><button class="btn" id="demoOff" type="button">Beispiel beenden</button></p>
+  <p class="note" id="sysNote" hidden></p>
+  <p class="note" id="updNote" hidden><span id="updTxt"></span><a class="btn pri" id="updGo" href="https://github.com/Hiaselabs/ladebuch/releases/latest">Update laden</a></p>
+  <p class="note" id="migNote" hidden><span id="migTxt"></span><button class="btn pri" id="migGo" type="button">Übernehmen</button><button class="btn" id="migNo" type="button">Nein</button></p>
+ </div>
+
+<style>
+#stats{padding-top:26px}
+.bar1{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;border-radius:9px;padding:8px 14px;min-height:40px;font-weight:600;color:var(--ink2)}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.nav{display:flex;align-items:center;gap:4px}
+.nav button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:22px;line-height:1}
+.nav button:disabled{opacity:.3}
+#perLbl{font-size:clamp(32px,6vw,46px);margin:22px 0 6px}
+#headline{font-size:19px;margin:0 0 20px;color:var(--ink2)}
+#headline b{color:var(--ink)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:18px 20px;margin-bottom:22px}
+.fig .t{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink2)}
+.fig .ic{width:22px;height:22px}.fig .ic svg{width:13px;height:13px}
+.fig .num{font-size:30px;font-weight:700;margin:6px 0 2px;display:block}
+.fig .num small{font-size:16px;font-weight:500;color:var(--ink2)}
+.fig .s{font-size:14px;color:var(--ink2)}
+.share{display:flex;gap:2px;height:28px;margin-bottom:10px}
+.share div{border-radius:4px;background:var(--c);color:#fff;font-size:13px;font-weight:600;display:flex;align-items:center;padding-left:8px;overflow:hidden;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--ink2);margin-bottom:26px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+h3{font-size:19px;margin:0 0 4px}
+.sub{font-size:14px;color:var(--ink2);margin:0 0 8px}
+.chart{position:relative;margin-bottom:28px;touch-action:pan-y}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart text{font:12px "Red Hat Text",system-ui,sans-serif;fill:var(--ink2)}
+.gl{stroke:var(--line);stroke-width:1}.bl{stroke:var(--axis);stroke-width:1}
+.hl{fill:var(--soft)}
+.tip{position:absolute;pointer-events:none;background:var(--tip);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.14);min-width:150px;z-index:2}
+.tip[hidden]{display:none}
+.tip .h{font-weight:600;margin-bottom:4px}
+.tip .r{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.tip .r i{width:12px;height:2px;border-radius:2px;background:var(--c)}
+.tip .r b{min-width:62px;font-variant-numeric:tabular-nums}
+.tip .r.sum{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+.empty{background:var(--soft);border-radius:16px;padding:26px 20px;text-align:center;margin-bottom:26px}
+.empty p{margin:0 0 14px}
+details{margin-bottom:22px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--ink2);font-weight:600}
+tr.tot td{font-weight:700}
+</style>
+ <section id="stats" aria-labelledby="perLbl">
+  <div class="bar1">
+   <div class="seg" id="per" role="group" aria-label="Zeitraum">
+    <button type="button" data-p="month" aria-pressed="true">Monat</button><button type="button" data-p="year" aria-pressed="false">Jahr</button><button type="button" data-p="all" aria-pressed="false">Gesamt</button>
+   </div>
+   <div class="nav"><button type="button" id="prev" aria-label="Zurück">‹</button><button type="button" id="next" aria-label="Weiter">›</button></div>
+  </div>
+  <h2 id="perLbl">&nbsp;</h2>
+  <p id="headline">&nbsp;</p>
+  <div id="statBody">
+   <div class="figs" id="figs"></div>
+   <div class="share" id="share" role="img"></div>
+   <div class="legend" id="legend"></div>
+   <h3 id="barsT">kWh pro Tag</h3>
+   <p class="sub">Tippen oder zeigen für Werte</p>
+   <div class="chart" id="barsBox"><svg id="bars" role="img" aria-label="Gestapelte Säulen: kWh je Zeitabschnitt und Ort"></svg><div class="tip" id="barsTip" hidden></div></div>
+   <h3>Aufsummiert</h3>
+   <p class="sub">Wie sich die kWh je Ort über den Zeitraum ansammeln</p>
+   <div class="chart" id="cumBox"><svg id="cum" role="img" aria-label="Linien: aufsummierte kWh je Ort"></svg><div class="tip" id="cumTip" hidden></div></div>
+   <details><summary>Als Tabelle</summary><div class="scroll"><table id="tbl"></table></div></details>
+  </div>
+  <div class="empty" id="statEmpty" hidden><p id="emptyTxt">Noch keine Ladungen in diesem Zeitraum.</p><button class="btn pri" type="button" data-demo>Beispieldaten ansehen</button></div>
+ </section>
+
+<style>
+#hist{padding-top:26px}
+#hist h2{font-size:clamp(28px,5vw,36px);margin:4px 0 14px}
+#flt{margin-bottom:14px;flex-wrap:wrap}
+.mh{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;padding:16px 0 6px;border-bottom:1px solid var(--line)}
+.mh span{color:var(--ink2);font-weight:500;font-size:15px}
+.it{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 2px;min-height:52px}
+.it:hover{background:var(--soft)}
+.it .ic{width:28px;height:28px}.it .ic svg{width:15px;height:15px}
+.it .w{display:grid}.it .w small{color:var(--ink2);font-size:14px}
+.it b{font-family:"Red Hat Display",sans-serif;font-size:19px;font-variant-numeric:tabular-nums}
+.more{margin-top:14px}
+</style>
+ <section id="hist" aria-labelledby="histT">
+  <h2 id="histT">Verlauf</h2>
+  <div class="seg" id="flt" role="group" aria-label="Filter">
+   <button type="button" data-f="all" aria-pressed="true">Alle</button><button type="button" data-f="home" aria-pressed="false">Daheim</button><button type="button" data-f="work" aria-pressed="false">Arbeit</button><button type="button" data-f="other" aria-pressed="false">Sonstiges</button>
+  </div>
+  <div id="list"></div>
+ </section>
+</main>
+
+<style>
+.setb{background:var(--soft);padding-block:34px 48px}
+.setb h2{font-size:clamp(28px,5vw,36px);margin-bottom:18px}
+.sg{display:grid;gap:28px 40px;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))}
+.sg h3{margin-bottom:6px}
+.sg p{margin:0 0 12px;font-size:15px}
+.pr{display:grid;grid-template-columns:auto 6.6em minmax(0,1fr) auto;align-items:center;gap:10px;margin-bottom:8px;font-weight:500}
+.pr input{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);min-height:44px}
+.pr .ic{width:26px;height:26px}.pr .ic svg{width:14px;height:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+#where{margin-top:26px;font-size:14px}
+</style>
+<section class="setb" aria-labelledby="setT">
+ <div class="wrap">
+  <h2 id="setT">Daten und Einstellungen</h2>
+  <div class="sg">
+   <div>
+    <h3>Strompreis pro kWh</h3>
+    <p class="muted">Optional. Mit Preis zeigt die Auswertung auch Kosten.</p>
+    <div id="prices"></div>
+    <h3 style="margin-top:22px">Solar beim Daheimladen</h3>
+    <p class="muted">Geschätzter Anteil Solarstrom und was er dich kostet. Gilt für alle Daheim-Ladungen, bei einzelnen Ladungen kannst du einen eigenen Anteil eintragen.</p>
+    <div id="solarSet"></div>
+   </div>
+   <div>
+    <h3>Sichern und übertragen</h3>
+    <p class="muted web">CSV öffnet Excel direkt. Backup und CSV lassen sich hier wieder einlesen.</p>
+    <p class="muted app">Backup und CSV landen im Download-Ordner unter „Ladebuch“. Mit „Backup oder CSV einlesen“ holst du sie zurück, „Als Text kopieren“ und „Text einfügen“ gehen auch zwischen App und Ladebuch in Claude.</p>
+    <div class="row">
+     <button class="btn" type="button" id="csvBtn">CSV exportieren</button>
+     <button class="btn" type="button" id="jsonBtn">Backup speichern</button>
+     <button class="btn" type="button" id="copyBtn">Als Text kopieren</button>
+     <label class="btn" for="restore">Backup oder CSV einlesen</label><input class="vh" type="file" id="restore" accept=".json,.csv,application/json,text/csv,text/plain">
+     <button class="btn" type="button" id="pasteBtn">Text einfügen</button>
+    </div>
+   </div>
+   <div>
+    <h3>Ausprobieren</h3>
+    <p class="muted">Rund fünf Monate erfundene Ladungen, um Auswertung und Bedienung zu testen. Deine echten Daten bleiben unberührt.</p>
+    <button class="btn pri" type="button" data-demo id="demoBtn">Beispieldaten ansehen</button>
+   </div>
+  </div>
+  <p class="muted" id="where"></p>
+  <p class="muted app" id="verRow"><span id="appVer"></span> · <a href="https://github.com/Hiaselabs/ladebuch/releases/latest">Neueste Version auf GitHub</a></p>
+ </div>
+</section>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(4,10,28,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.ov[hidden]{display:none}
+.sheet{background:var(--bg);color:var(--ink);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px max(18px,env(safe-area-inset-left)) calc(24px + env(safe-area-inset-bottom))}
+@media(min-width:640px){.ov{align-items:center}.sheet{border-radius:20px}}
+.sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.sh h2{font-size:26px}
+.x{width:44px;height:44px;border-radius:12px;border:0;background:var(--soft);font-size:22px}
+.fl{display:grid;gap:6px;margin-bottom:14px;font-weight:600;font-size:15px}
+.fl input,.sheet textarea{width:100%;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);min-height:46px;font-weight:400}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:18px}
+.pick button{display:grid;justify-items:center;gap:4px;padding:10px 4px;border-radius:14px;border:2px solid var(--line);background:var(--bg);font-weight:600;font-size:14px;min-height:72px}
+.pick button[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--bg))}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts .del{margin-right:auto;color:#d0103f}
+.ir{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ir .w b{font-family:"Red Hat Display",sans-serif;font-size:19px}
+.ir .w small{display:block;color:var(--ink2);font-size:13px}
+.ir .cb{display:flex;gap:6px}
+.ir .cb button{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center}
+.ir .cb button[aria-pressed=true]{border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--bg))}
+.ir .cb .ic{width:28px;height:28px}.ir .cb .ic svg{width:15px;height:15px}
+.ir .ok{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+.ir .ok button{border:0;background:none;color:var(--ink2);text-decoration:underline;min-height:44px}
+.ir.dup .w{opacity:.6}
+.blk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.thumbs img{height:84px;border-radius:8px;border:1px solid var(--line)}
+#impMsg{min-height:1.5em;margin:12px 0 4px}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes sp{to{transform:rotate(1turn)}}
+#toast{position:fixed;left:12px;right:12px;margin:0 auto;width:fit-content;bottom:calc(18px + env(safe-area-inset-bottom));background:#0b1f4b;color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);z-index:30;max-width:calc(100% - 24px);font-size:15px}
+#toast[hidden]{display:none}
+#toast button{flex:none;white-space:nowrap;border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:8px 12px;font-weight:600;min-height:40px}
+</style>
+<div class="ov" id="edit" hidden>
+ <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="edT">
+  <div class="sh"><h2 id="edT">Ladung bearbeiten</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
+  <label class="fl" for="edDate">Datum<input type="date" id="edDate"></label>
+  <label class="fl" for="edKwh">kWh<input id="edKwh" inputmode="decimal" autocomplete="off"></label>
+  <div class="pick" id="edCat" role="group" aria-label="Ort"></div>
+  <label class="fl" for="edSolar" id="edSolarL">Solaranteil in %<input id="edSolar" inputmode="numeric" autocomplete="off"></label>
+  <label class="fl" for="edNote">Notiz<input id="edNote" autocomplete="off" maxlength="80" placeholder="z. B. bei Freunden"></label>
+  <div class="acts"><button class="btn del" type="button" id="edDel">Löschen</button><button class="btn" type="button" data-close>Abbrechen</button><button class="btn pri" type="button" id="edSave">Speichern</button></div>
+ </div>
+</div>
+
+<div class="ov" id="imp" hidden>
+ <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="impT">
+  <div class="sh"><h2 id="impT">Ladungen übernehmen</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
+  <div id="shotBox">
+   <p class="muted">Screenshot der Liste aus deiner Lade-App wählen. Claude liest Datum und kWh, du tippst danach nur den Ort an. Schon erfasste Tage werden erkannt.</p>
+   <div class="row"><label class="btn" for="shot">Screenshot wählen</label><input class="vh" type="file" id="shot" accept="image/png,image/jpeg,image/webp" multiple><button class="btn pri" type="button" id="shotGo" disabled>Einlesen</button><button class="btn" type="button" id="shotStop" hidden>Stopp</button></div>
+   <div class="thumbs" id="thumbs"></div>
+  </div>
+  <p class="muted" id="shotNo" hidden>Screenshot-Erkennung klappt nur im Ladebuch in Claude. „Text einfügen“ geht überall: Text aus Google Lens, eine Import-Liste oder ein kopiertes Backup.</p>
+  <details id="txtBox"><summary>Text einfügen</summary>
+   <label class="fl" for="txt"><span class="vh">Text mit Datum und kWh</span><textarea id="txt" rows="5" placeholder="17.12.2026  19 kWh&#10;16.12.2026  39 kWh&#10;oder eine Liste mit Kopfzeile Datum;kWh;Ort"></textarea></label>
+   <button class="btn" type="button" id="txtGo">Erkennen</button>
+  </details>
+  <p id="impMsg" class="muted" aria-live="polite"></p>
+  <div id="impRows"></div>
+  <div class="blk" id="impBulk" hidden><span class="muted" id="bulkTxt"></span></div>
+ </div>
+</div>
+<div id="toast" role="status" aria-live="polite" hidden><span id="toastTxt"></span><button type="button" id="toastBtn" hidden></button></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const CATS = [
+ {k:'home', n:'Daheim', w:'daheim', c:'var(--home)'},
+ {k:'work', n:'Arbeit', w:'in der Arbeit', c:'var(--work)'},
+ {k:'other', n:'Sonstiges', w:'woanders', c:'var(--other)'}];
+const CAT = Object.fromEntries(CATS.map(c => [c.k, c]));
+const ICON = {
+ home:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.2 12 3.8l9 7.4V20a1 1 0 0 1-1 1h-5.2v-6.2H9.2V21H4a1 1 0 0 1-1-1z"/></svg>',
+ work:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M4 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v5h4a1 1 0 0 1 1 1v11zM7 6v2h2V6zm4 0v2h2V6zm-4 4v2h2v-2zm4 0v2h2v-2zm-4 4v2h2v-2zm4 0v2h2v-2zm5-2v2h2v-2zm0 4v2h2v-2z"/></svg>',
+ other:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.6a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2z"/></svg>'};
+const ic = k => `<span class="ic" style="--c:${CAT[k].c}">${ICON[k]}</span>`;
+
+const nf0 = new Intl.NumberFormat('de-DE', {maximumFractionDigits:0});
+const nf1 = new Intl.NumberFormat('de-DE', {maximumFractionDigits:1});
+const eur = new Intl.NumberFormat('de-DE', {style:'currency', currency:'EUR'});
+const fk = v => nf1.format(Math.round(v * 10) / 10);
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const WD = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+const MON = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const MS = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const fdate = s => { const d = parse(s); return `${WD[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`; };
+const fdateY = s => { const d = parse(s); return `${WD[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = s => { const v = parseFloat(String(s ?? '').trim().replace(/\s/g, '').replace(',', '.')); return isFinite(v) ? v : NaN; };
+const todayIso = () => iso(new Date());
+const newId = () => 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const validDate = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(parse(s));
+const validEntry = v => v && validDate(v.date) && typeof v.kwh === 'number' && v.kwh > 0 && v.kwh < 1000 && CAT[v.cat];
+
+/* ---------- Zustand ---------- */
+const APP = window.LadebuchApp || null; // nur in der Android-App vorhanden
+const APK = !!APP;
+if (APK) document.documentElement.classList.add('apk');
+const S = {mode:'loading', entries:new Map(), settings:{price:{home:'0,37', work:'0', other:'0,52'}, solar:'0', solarPrice:'0,08'}, demo:null,
+  sel:todayIso(), per:'month', anchor:new Date(), flt:'all', showN:30, imp:[], migDone:false};
+const cur = () => S.demo || S;
+const loading = () => !S.demo && (S.mode === 'loading' || (S.mode === 'cloud' && !S.got));
+const price = k => { const v = num(cur().settings.price[k]); return v > 0 ? v : 0; };
+const solarPrice = () => { const v = num(cur().settings.solarPrice); return v > 0 ? v : 0; };
+const defSolar = () => { const v = num(cur().settings.solar); return v > 0 ? Math.min(100, v) : 0; };
+const share = e => e.cat !== 'home' ? 0 : (typeof e.solar === 'number' ? e.solar : defSolar()) / 100;
+const costOf = e => e.cat === 'home' ? e.kwh * ((1 - share(e)) * price('home') + share(e) * solarPrice()) : e.kwh * price(e.cat);
+const anyPrice = () => CATS.some(c => price(c.k) > 0) || solarPrice() > 0;
+const mergeSettings = st => { if (!st) return; if (st.price) S.settings.price = {...S.settings.price, ...st.price}; for (const k of ['solar', 'solarPrice']) if (typeof st[k] === 'string') S.settings[k] = st[k]; };
+function norm(e) {
+ const o = {id:String(e.id), type:'entry', date:e.date, kwh:Math.round(e.kwh * 100) / 100, cat:e.cat, ts:+e.ts || Date.now()};
+ if (e.cat === 'home' && typeof e.solar === 'number' && e.solar >= 0 && e.solar <= 100) o.solar = Math.round(e.solar);
+ const n = String(e.note || '').replace(/[;\r\n\t]+/g, ' ').trim().slice(0, 80); if (n) o.note = n;
+ if (e.src) o.src = String(e.src);
+ return o;
+}
+
+/* ---------- Speicher ---------- */
+let col = null;
+const LS = 'ladebuch.v1';
+const lsRead = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } };
+const lsWrite = () => { try { localStorage.setItem(LS, JSON.stringify({entries:[...S.entries.values()], settings:S.settings})); return true; } catch (e) { return false; } };
+
+function sys(t) { const n = $('sysNote'); n.textContent = t; n.hidden = !t; }
+
+function useLocal(reason) {
+ if (S.mode !== 'loading') return;
+ S.mode = 'local';
+ const d = lsRead();
+ if (d && Array.isArray(d.entries)) for (const e of d.entries) if (validEntry(e) && e.id) S.entries.set(e.id, norm(e));
+ if (d) mergeSettings(d.settings);
+ try { localStorage.setItem(LS + '.t', '1'); localStorage.removeItem(LS + '.t'); }
+ catch (e) { sys('Dieser Browser lässt kein Speichern zu: Einträge gehen beim Schließen verloren. Nutze „Backup speichern“.'); }
+ if (reason === 'timeout') sys('Der Online-Speicher hat nicht geantwortet. Einträge landen vorerst nur auf diesem Gerät.');
+ refresh();
+}
+
+function useCloud(db, uid) {
+ if (S.mode !== 'loading') return;
+ S.mode = 'cloud';
+ col = db.collection('data/users/' + uid);
+ refresh();
+ const t = setTimeout(() => sys('Daten sind noch nicht erreichbar, es wird weiter versucht. Angezeigtes kann veraltet sein.'), 10000);
+ col.onSnapshot(snap => {
+  const m = new Map(); let st = null;
+  for (const d of snap.docs) {
+   const v = d.data(); if (!v) continue;
+   if (d.id === 'settings') st = v;
+   else if (v.type === 'entry' && validEntry(v)) m.set(d.id, norm({...v, id:d.id}));
+  }
+  S.entries = m; S.got = true;
+  mergeSettings(st);
+  if (!snap.metadata.fromCache) { clearTimeout(t); sys(''); offerMigrate(); }
+  refresh();
+ }, err => { clearTimeout(t); sys('Verbindung zum Speicher verloren. Neue Einträge werden gerade nicht gespeichert, bitte Seite später neu öffnen.'); });
+}
+
+async function connect() {
+ if (!(window.claude && typeof window.claude.use === 'function')) { useLocal(); return; }
+ const t = setTimeout(() => useLocal('timeout'), 15000);
+ try {
+  const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+  const uid = user ? await user.id() : null;
+  clearTimeout(t);
+  if (db && uid) useCloud(db, uid); else useLocal();
+ } catch (e) { clearTimeout(t); useLocal(); }
+}
+
+function offerMigrate() {
+ if (S.migDone || S.mode !== 'cloud') return;
+ const d = lsRead();
+ const list = (d && Array.isArray(d.entries) ? d.entries : []).filter(e => validEntry(e) && e.id && !S.entries.has(e.id));
+ if (!list.length) return;
+ S.migList = list;
+ $('migTxt').textContent = `Auf diesem Gerät liegen noch ${list.length} Einträge. In dein Konto übernehmen?`;
+ $('migNote').hidden = false;
+}
+
+async function write(e) {
+ e = norm(e);
+ const c = cur();
+ c.entries.set(e.id, e); refresh();
+ if (S.demo) return true;
+ if (S.mode === 'cloud') {
+  try { await col.doc(e.id).set(e); return true; }
+  catch (err) { c.entries.delete(e.id); refresh(); toast(err && err.code === 'quota_exceeded' ? 'Speicher voll – nichts gespeichert.' : 'Konnte nicht speichern. Später nochmal versuchen.'); return false; }
+ }
+ if (!lsWrite()) toast('Konnte auf diesem Gerät nicht speichern.');
+ return true;
+}
+async function remove(id) {
+ const c = cur(); const old = c.entries.get(id);
+ c.entries.delete(id); refresh();
+ if (S.demo) return old;
+ if (S.mode === 'cloud') {
+  try { await col.doc(id).delete(); }
+  catch (err) { if (old) c.entries.set(id, old); refresh(); toast('Löschen hat nicht geklappt.'); return null; }
+ } else lsWrite();
+ return old;
+}
+let setTimer = null;
+function saveSettings() {
+ if (S.demo) { refresh(); return; }
+ refresh();
+ clearTimeout(setTimer);
+ setTimer = setTimeout(async () => {
+  if (S.mode === 'cloud') { try { await col.doc('settings').set({type:'settings', price:S.settings.price, solar:S.settings.solar, solarPrice:S.settings.solarPrice}); } catch (e) { toast('Preis konnte nicht gespeichert werden.'); } }
+  else lsWrite();
+ }, 700);
+}
+const ready = () => { if (S.demo || S.mode === 'cloud' || S.mode === 'local') return true; toast('Speicher wird noch verbunden – gleich nochmal.'); return false; };
+
+/* ---------- Toast ---------- */
+let tt = null, tAct = null;
+function toast(msg, label, act) {
+ $('toastTxt').textContent = msg;
+ const b = $('toastBtn'); b.hidden = !label; b.textContent = label || ''; tAct = act || null;
+ $('toast').hidden = false;
+ clearTimeout(tt); tt = setTimeout(() => { $('toast').hidden = true; }, label ? 6000 : 3500);
+}
+$('toastBtn').onclick = () => { $('toast').hidden = true; const a = tAct; tAct = null; a && a(); };
+
+/* ---------- Erfassen ---------- */
+$('cats').innerHTML = CATS.map(c => `<button type="button" class="cat" data-cat="${c.k}">${ic(c.k)}<span>${c.n}</span></button>`).join('');
+
+function daySums() {
+ const m = new Map();
+ for (const e of cur().entries.values()) {
+  const s = m.get(e.date) || {t:0, home:0, work:0, other:0};
+  s.t += e.kwh; s[e.cat] += e.kwh; m.set(e.date, s);
+ }
+ return m;
+}
+const dots = s => CATS.filter(c => s[c.k] > 0).map(c => `<em style="--c:${c.c}"></em>`).join('');
+
+function renderDays() {
+ const now = new Date(), sums = daySums(), t = todayIso();
+ let h = '', seen = false;
+ for (let i = 0; i < 14; i++) {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i), k = iso(d), s = sums.get(k);
+  if (k === S.sel) seen = true;
+  const lab = i === 0 ? 'Heute' : i === 1 ? 'Gestern' : WD[d.getDay()];
+  h += `<button type="button" class="day${k === S.sel ? ' on' : ''}" data-d="${k}" aria-pressed="${k === S.sel}"><b>${lab}</b><span>${d.getDate()}.${d.getMonth() + 1}.</span><i>${s ? dots(s) + fk(s.t) : ''}</i></button>`;
+ }
+ if (!seen) {
+  const d = parse(S.sel), s = sums.get(S.sel);
+  h += `<button type="button" class="day on" data-d="${S.sel}" aria-pressed="true"><b>${WD[d.getDay()]}</b><span>${d.getDate()}.${d.getMonth() + 1}.${String(d.getFullYear()).slice(2)}</span><i>${s ? dots(s) + fk(s.t) : ''}</i></button>`;
+ }
+ h += `<label class="day" for="pick"><b>Älter</b><span>Datum</span><i></i><input type="date" id="pick" max="${t}" aria-label="Anderes Datum wählen"></label>`;
+ $('days').innerHTML = h;
+ $('pick').onclick = ev => { try { ev.target.showPicker(); } catch (e) {} };
+ $('pick').onchange = ev => { const v = ev.target.value; if (validDate(v) && v <= todayIso()) selectDay(v); };
+}
+function selectDay(k) { S.sel = k; renderDays(); renderDayList(); snap(); const b = $('days').querySelector('.day.on'); b && b.scrollIntoView({block:'nearest', inline:'nearest'}); }
+$('days').onclick = ev => { const b = ev.target.closest('button[data-d]'); if (b) selectDay(b.dataset.d); };
+
+function renderDayList() {
+ const t = todayIso(), y = iso(new Date(Date.now() - 864e5));
+ $('selT').textContent = S.sel === t ? 'Heute' : S.sel === y ? 'Gestern' : fdateY(S.sel);
+ const list = [...cur().entries.values()].filter(e => e.date === S.sel).sort((a, b) => a.ts - b.ts);
+ $('dayList').innerHTML = loading() ? '<p>Lädt …</p>' : list.length
+  ? list.map(e => `<button type="button" data-id="${esc(e.id)}">${ic(e.cat)}<span>${CAT[e.cat].n}${e.note ? ' · ' + esc(e.note) : ''}</span><b>${fk(e.kwh)} kWh</b></button>`).join('')
+  : '<p>Noch nichts eingetragen.</p>';
+}
+$('dayList').onclick = ev => { const b = ev.target.closest('button[data-id]'); if (b) openEdit(b.dataset.id); };
+
+async function quickSave(cat) {
+ if (!ready()) return;
+ const v = num($('kwh').value);
+ if (!(v > 0 && v < 1000)) {
+  $('kwhBox').classList.add('bad'); $('kwh').focus();
+  toast('Erst die kWh eintippen, dann den Ort antippen.');
+  return;
+ }
+ $('kwhBox').classList.remove('bad');
+ const e = {id:newId(), type:'entry', date:S.sel, kwh:Math.round(v * 100) / 100, cat, ts:Date.now()};
+ $('kwh').value = ''; snap();
+ const ok = await write(e);
+ if (ok) toast(`${fk(e.kwh)} kWh · ${CAT[cat].n} · ${fdate(e.date)}`, 'Rückgängig', () => remove(e.id));
+}
+$('cats').onclick = ev => { const b = ev.target.closest('button[data-cat]'); if (b) quickSave(b.dataset.cat); };
+$('kwh').oninput = () => { $('kwhBox').classList.remove('bad'); snap(); };
+
+/* ---------- Auswertung ---------- */
+function monthKeys(from, to) { // 'YYYY-MM' inclusive
+ const out = []; let y = +from.slice(0, 4), m = +from.slice(5, 7);
+ const ty = +to.slice(0, 4), tm = +to.slice(5, 7);
+ while (y < ty || (y === ty && m <= tm)) { out.push(`${y}-${pad(m)}`); m++; if (m > 12) { m = 1; y++; } }
+ return out;
+}
+function aggregate() {
+ const a = S.anchor, y = a.getFullYear(), m = a.getMonth(), t = todayIso();
+ const all = [...cur().entries.values()];
+ let buckets = [], keyOf, title, unit;
+ if (S.per === 'month') {
+  const n = new Date(y, m + 1, 0).getDate();
+  for (let d = 1; d <= n; d++) { const k = `${y}-${pad(m + 1)}-${pad(d)}`; buckets.push({k, lab:`${d}.`, long:fdateY(k), fut:k > t}); }
+  keyOf = e => e.date; title = `${MON[m]} ${y}`; unit = 'Tag';
+ } else if (S.per === 'year') {
+  for (let i = 0; i < 12; i++) { const k = `${y}-${pad(i + 1)}`; buckets.push({k, lab:MS[i], long:`${MON[i]} ${y}`, fut:k > t.slice(0, 7)}); }
+  keyOf = e => e.date.slice(0, 7); title = String(y); unit = 'Monat';
+ } else {
+  const dates = all.map(e => e.date).sort();
+  const first = (dates[0] || t).slice(0, 7), last = [dates[dates.length - 1] || t, t].sort()[1].slice(0, 7);
+  const months = monthKeys(first, last);
+  if (months.length > 36) {
+   for (let yy = +first.slice(0, 4); yy <= +last.slice(0, 4); yy++) buckets.push({k:String(yy), lab:String(yy), long:String(yy), fut:false});
+   keyOf = e => e.date.slice(0, 4); unit = 'Jahr';
+  } else {
+   buckets = months.map(k => ({k, lab:MS[+k.slice(5) - 1], yl:k.slice(2, 4), long:`${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}`, fut:false}));
+   keyOf = e => e.date.slice(0, 7); unit = 'Monat';
+  }
+  title = 'Gesamt';
+ }
+ const idx = new Map(buckets.map((b, i) => [b.k, i]));
+ for (const b of buckets) { b.home = 0; b.work = 0; b.other = 0; b.t = 0; }
+ const tot = {home:0, work:0, other:0, t:0, c_home:0, c_work:0, c_other:0, sol:0}; let n = 0;
+ for (const e of all) {
+  const i = idx.get(keyOf(e)); if (i === undefined) continue;
+  const b = buckets[i]; b[e.cat] += e.kwh; b.t += e.kwh; tot[e.cat] += e.kwh; tot.t += e.kwh; n++;
+  tot['c_' + e.cat] += costOf(e); tot.sol += e.kwh * share(e);
+ }
+ let lastIdx = buckets.length - 1;
+ while (lastIdx > 0 && buckets[lastIdx].fut) lastIdx--;
+ return {buckets, tot, n, title, unit, lastIdx};
+}
+let AG = null;
+
+function renderStats() {
+ AG = aggregate();
+ const {tot, n, title, unit} = AG;
+ if (loading()) { $('perLbl').textContent = title; $('headline').textContent = 'Lädt …'; $('statBody').hidden = true; $('statEmpty').hidden = true; return; }
+ $('perLbl').textContent = title;
+ for (const b of $('per').children) b.setAttribute('aria-pressed', b.dataset.p === S.per);
+ const now = new Date(), a = S.anchor;
+ $('prev').disabled = S.per === 'all';
+ $('next').disabled = S.per === 'all' || (S.per === 'month' ? (a.getFullYear() > now.getFullYear() || (a.getFullYear() === now.getFullYear() && a.getMonth() >= now.getMonth())) : a.getFullYear() >= now.getFullYear());
+ $('prev').style.visibility = $('next').style.visibility = S.per === 'all' ? 'hidden' : '';
+ const has = tot.t > 0;
+ $('statBody').hidden = !has; $('statEmpty').hidden = has;
+ if (!has) {
+  const any = cur().entries.size > 0;
+  $('headline').textContent = S.per === 'all' ? 'Noch keine Ladung erfasst.' : `Keine Ladung in diesem Zeitraum.`;
+  $('emptyTxt').textContent = any ? 'In diesem Zeitraum ist nichts erfasst. Mit ‹ › blättern oder „Gesamt“ wählen.' : 'Noch keine Ladungen. Oben Tag wählen, kWh eintippen, Ort antippen – oder erst mit Beispieldaten ausprobieren.';
+  $('statEmpty').querySelector('[data-demo]').hidden = any || !!S.demo;
+  return;
+ }
+ const top = CATS.slice().sort((x, y) => tot[y.k] - tot[x.k])[0];
+ const pct = k => Math.round(tot[k] / tot.t * 100);
+ $('headline').innerHTML = `<b>${fk(tot.t)} kWh</b> geladen, ${pct(top.k)} % davon ${top.w}.`;
+ const ap = anyPrice();
+ const cost = k => tot['c_' + k];
+ const totalCost = CATS.reduce((s, c) => s + cost(c.k), 0);
+ const saved = tot.sol * Math.max(0, price('home') - solarPrice());
+ const solLine = tot.sol >= 0.05 ? `<div class="s">davon ≈ ${fk(tot.sol)} kWh Solar${saved >= 0.005 ? ` · ${eur.format(saved)} gespart` : ''}</div>` : '';
+ $('figs').innerHTML = CATS.map(c => `<div class="fig"><div class="t">${ic(c.k)}${c.n}</div><span class="num">${fk(tot[c.k])} <small>kWh</small></span><div class="s">${pct(c.k)} %${ap && cost(c.k) > 0 ? ' · ' + eur.format(cost(c.k)) : ''}</div>${c.k === 'home' ? solLine : ''}</div>`).join('')
+  + `<div class="fig"><div class="t">Ladungen</div><span class="num">${n}</span><div class="s">Ø ${fk(tot.t / n)} kWh${ap && totalCost > 0 ? ' · ' + eur.format(totalCost) + ' gesamt' : ''}</div></div>`;
+ const parts = CATS.filter(c => tot[c.k] > 0);
+ $('share').innerHTML = parts.map(c => { const p = tot[c.k] / tot.t * 100; return `<div style="--c:${c.c};flex:${p} 1 0" title="${c.n}: ${fk(tot[c.k])} kWh, ${Math.round(p)} %">${p >= 12 ? Math.round(p) + ' %' : ''}</div>`; }).join('');
+ $('share').setAttribute('aria-label', 'Anteile: ' + parts.map(c => `${c.n} ${pct(c.k)} %`).join(', '));
+ $('legend').innerHTML = parts.map(c => `<span><i style="--c:${c.c}"></i>${c.n}</span>`).join('');
+ $('barsT').textContent = `kWh pro ${unit}`;
+ const rows = AG.buckets.filter(b => b.t > 0);
+ $('tbl').innerHTML = `<thead><tr><th>${unit}</th>${CATS.map(c => `<th>${c.n}</th>`).join('')}<th>Summe</th></tr></thead><tbody>`
+  + rows.map(b => `<tr><td>${esc(b.long)}</td>${CATS.map(c => `<td>${b[c.k] ? fk(b[c.k]) : '–'}</td>`).join('')}<td>${fk(b.t)}</td></tr>`).join('')
+  + `<tr class="tot"><td>Summe</td>${CATS.map(c => `<td>${fk(tot[c.k])}</td>`).join('')}<td>${fk(tot.t)}</td></tr></tbody>`;
+ drawCharts();
+}
+
+const niceMax = v => { if (v <= 0) return 10; const p = 10 ** Math.floor(Math.log10(v)), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
+function colPath(x, y0, w, y1, r) { // rounded top, square base
+ r = Math.max(0, Math.min(r, w / 2, y0 - y1));
+ return `M${x},${y0}V${y1 + r}Q${x},${y1} ${x + r},${y1}H${x + w - r}Q${x + w},${y1} ${x + w},${y1 + r}V${y0}Z`;
+}
+function xLabels(B, bw, L, y) {
+ const step = Math.max(1, Math.ceil(30 / bw));
+ let s = '';
+ B.forEach((b, i) => {
+  let lab = b.lab;
+  if (S.per === 'month') { if (!(i === 0 || (i + 1) % Math.max(5, step) === 0)) return; lab = String(i + 1); }
+  else if (i % step) return;
+  if (S.per === 'year' && bw < 26) lab = lab[0];
+  if (S.per === 'all' && b.yl && (i === 0 || b.k.endsWith('-01'))) lab += ' ' + b.yl;
+  s += `<text x="${L + i * bw + bw / 2}" y="${y}" text-anchor="middle">${esc(lab)}</text>`;
+ });
+ return s;
+}
+function grid(L, W, R, T, ph, max) {
+ let s = '';
+ for (const v of [0, max / 2, max]) {
+  const y = T + ph - ph * v / max;
+  s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" class="${v ? 'gl' : 'bl'}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${nf1.format(v)}</text>`;
+ }
+ return s;
+}
+function tipRow(c, v) { return `<div class="r"><i style="--c:${c.c}"></i><b>${fk(v)} kWh</b>${c.n}</div>`; }
+function placeTip(tip, box, x) {
+ tip.hidden = false;
+ const w = tip.offsetWidth, W = box.clientWidth;
+ tip.style.left = Math.max(0, Math.min(W - w, x - w / 2)) + 'px';
+ tip.style.top = '-8px';
+ tip.style.transform = 'translateY(-100%)';
+}
+
+function drawBars() {
+ const svg = $('bars'), box = $('barsBox'), W = box.clientWidth; if (!W || !AG) return;
+ const H = 210, L = 40, R = 8, T = 10, Bt = 26, pw = W - L - R, ph = H - T - Bt, B = AG.buckets;
+ const max = niceMax(Math.max(0, ...B.map(b => b.t))), sy = v => ph * v / max;
+ const bw = pw / B.length, cw = Math.max(3, Math.min(24, bw * 0.7)), base = T + ph;
+ let s = `<rect class="hl" id="barHl" x="0" y="${T}" width="0" height="${ph}" rx="6"/>` + grid(L, W, R, T, ph, max);
+ B.forEach((b, i) => {
+  const segs = CATS.filter(c => b[c.k] > 0); let y = base;
+  const x = L + i * bw + (bw - cw) / 2;
+  segs.forEach((c, j) => {
+   const h = sy(b[c.k]), top = j === segs.length - 1;
+   const yb = j === 0 ? y : y - 2; // 2px Fuge zum Segment darunter
+   const yt = y - h;
+   if (yb - yt > 0.5) s += top ? `<path d="${colPath(x, yb, cw, yt, 4)}" fill="${c.c}"/>` : `<rect x="${x}" y="${yt}" width="${cw}" height="${yb - yt}" fill="${c.c}"/>`;
+   y = yt;
+  });
+ });
+ s += xLabels(B, bw, L, H - 6);
+ s += `<rect id="barHit" x="${L}" y="0" width="${pw}" height="${H}" fill="transparent"/>`;
+ svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+ svg.innerHTML = s;
+ const tip = $('barsTip');
+ const show = ev => {
+  const r = svg.getBoundingClientRect(), i = Math.floor((ev.clientX - r.left - L) / bw);
+  if (i < 0 || i >= B.length) { hide(); return; }
+  const b = B[i], hl = $('barHl');
+  hl.setAttribute('x', L + i * bw); hl.setAttribute('width', bw);
+  tip.innerHTML = `<div class="h">${esc(b.long)}</div>` + (b.t ? CATS.filter(c => b[c.k] > 0).map(c => tipRow(c, b[c.k])).join('') + (CATS.filter(c => b[c.k] > 0).length > 1 ? `<div class="r sum"><i style="--c:transparent"></i><b>${fk(b.t)} kWh</b>Summe</div>` : '') : '<div class="r">nichts geladen</div>');
+  placeTip(tip, box, L + i * bw + bw / 2);
+ };
+ const hide = () => { tip.hidden = true; const hl = $('barHl'); hl && hl.setAttribute('width', 0); };
+ svg.onpointermove = show; svg.onpointerdown = show; svg.onpointerleave = ev => { if (ev.pointerType === 'mouse') hide(); };
+}
+
+function drawCum() {
+ const svg = $('cum'), box = $('cumBox'), W = box.clientWidth; if (!W || !AG) return;
+ const B = AG.buckets, last = AG.lastIdx, H = 190, L = 40, T = 12, Bt = 26;
+ const acc = {home:[], work:[], other:[]}, run = {home:0, work:0, other:0};
+ B.forEach((b, i) => { for (const c of CATS) { run[c.k] += b[c.k]; acc[c.k][i] = run[c.k]; } });
+ const parts = CATS.filter(c => AG.tot[c.k] > 0);
+ const max = niceMax(Math.max(0, ...parts.map(c => acc[c.k][last])));
+ // Platz rechts für Endbeschriftung
+ const ends = parts.map(c => ({c, v:acc[c.k][last]})).sort((a, b) => b.v - a.v);
+ let R = 96;
+ const pw = W - L - R, ph = H - T - Bt, bw = pw / B.length, cx = i => L + i * bw + bw / 2, sy = v => T + ph - ph * v / max;
+ let s = grid(L, W, R, T, ph, max) + `<line id="cx" x1="0" x2="0" y1="${T}" y2="${T + ph}" stroke="var(--axis)" stroke-width="1" visibility="hidden"/>`;
+ for (const c of parts) {
+  let d = '';
+  for (let i = 0; i <= last; i++) d += (i ? 'L' : 'M') + cx(i).toFixed(1) + ',' + sy(acc[c.k][i]).toFixed(1);
+  s += `<path d="${d}" fill="none" stroke="${c.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+ }
+ const ys = ends.map(e => sy(e.v));
+ const apart = ys.every((y, i) => i === 0 || y - ys[i - 1] >= 16);
+ for (const e of ends) {
+  const y = sy(e.v);
+  s += `<circle cx="${cx(last)}" cy="${y}" r="4.5" fill="${e.c.c}" stroke="var(--bg)" stroke-width="2"/>`;
+  if (apart) s += `<text x="${cx(last) + 10}" y="${y + 4}" style="fill:var(--ink)">${e.c.n} ${fk(e.v)}</text>`;
+ }
+ s += xLabels(B, bw, L, H - 6) + `<rect x="${L}" y="0" width="${pw + R}" height="${H}" fill="transparent"/>`;
+ svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+ svg.innerHTML = s;
+ const tip = $('cumTip'), line = svg.querySelector('#cx');
+ const show = ev => {
+  const r = svg.getBoundingClientRect(); let i = Math.round((ev.clientX - r.left - L - bw / 2) / bw);
+  i = Math.max(0, Math.min(last, i));
+  line.setAttribute('x1', cx(i)); line.setAttribute('x2', cx(i)); line.setAttribute('visibility', 'visible');
+  const sum = parts.reduce((t, c) => t + acc[c.k][i], 0);
+  tip.innerHTML = `<div class="h">bis ${esc(B[i].long)}</div>` + parts.map(c => tipRow(c, acc[c.k][i])).join('') + (parts.length > 1 ? `<div class="r sum"><i style="--c:transparent"></i><b>${fk(sum)} kWh</b>Summe</div>` : '');
+  placeTip(tip, box, cx(i));
+ };
+ svg.onpointermove = show; svg.onpointerdown = show;
+ svg.onpointerleave = ev => { if (ev.pointerType === 'mouse') { tip.hidden = true; line.setAttribute('visibility', 'hidden'); } };
+}
+function drawCharts() { if ($('statBody').hidden) return; drawBars(); drawCum(); }
+const ro = new ResizeObserver(() => drawCharts()); ro.observe($('barsBox'));
+document.addEventListener('pointerdown', ev => { if (!ev.target.closest('.chart')) { $('barsTip').hidden = true; $('cumTip').hidden = true; } });
+
+$('per').onclick = ev => { const b = ev.target.closest('button[data-p]'); if (!b) return; S.per = b.dataset.p; renderStats(); snap(); };
+function shift(d) {
+ const a = S.anchor;
+ S.anchor = S.per === 'month' ? new Date(a.getFullYear(), a.getMonth() + d, 1) : new Date(a.getFullYear() + d, 0, 1);
+ renderStats(); snap();
+}
+$('prev').onclick = () => shift(-1); $('next').onclick = () => shift(1);
+
+/* ---------- Verlauf ---------- */
+function sorted() { return [...cur().entries.values()].sort((a, b) => b.date.localeCompare(a.date) || b.ts - a.ts); }
+function renderList() {
+ for (const b of $('flt').children) b.setAttribute('aria-pressed', b.dataset.f === S.flt);
+ const arr = sorted().filter(e => S.flt === 'all' || e.cat === S.flt);
+ if (loading()) { $('list').innerHTML = '<p class="muted">Lädt …</p>'; return; }
+ if (!arr.length) { $('list').innerHTML = `<p class="muted">${cur().entries.size ? 'Keine Einträge für diesen Filter.' : 'Noch keine Einträge.'}</p>`; return; }
+ const mt = new Map();
+ for (const e of arr) { const k = e.date.slice(0, 7); mt.set(k, (mt.get(k) || 0) + e.kwh); }
+ let h = '', lastM = '';
+ for (const e of arr.slice(0, S.showN)) {
+  const k = e.date.slice(0, 7);
+  if (k !== lastM) { lastM = k; h += `<div class="mh">${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}<span>${fk(mt.get(k))} kWh</span></div>`; }
+  h += `<button type="button" class="it" data-id="${esc(e.id)}">${ic(e.cat)}<span class="w">${fdate(e.date)}<small>${CAT[e.cat].n}${typeof e.solar === 'number' ? ` · ${e.solar} % Solar` : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></span><b>${fk(e.kwh)} kWh</b></button>`;
+ }
+ if (arr.length > S.showN) h += `<button type="button" class="btn more" id="moreBtn">Weitere ${Math.min(60, arr.length - S.showN)} von ${arr.length - S.showN} zeigen</button>`;
+ $('list').innerHTML = h;
+}
+$('list').onclick = ev => {
+ if (ev.target.id === 'moreBtn') { S.showN += 60; renderList(); return; }
+ const b = ev.target.closest('button[data-id]'); if (b) openEdit(b.dataset.id);
+};
+$('flt').onclick = ev => { const b = ev.target.closest('button[data-f]'); if (!b) return; S.flt = b.dataset.f; S.showN = 30; renderList(); };
+addEventListener('claude:export', e => e.detail.setRows('#list', sorted().map(x => ({Datum:x.date, kWh:String(x.kwh).replace('.', ','), Ort:CAT[x.cat].n, 'Solar %':typeof x.solar === 'number' ? String(x.solar) : '', Notiz:x.note || ''}))));
+
+/* ---------- Bearbeiten ---------- */
+let edId = null, edCat = 'home', lastFocus = null;
+$('edCat').innerHTML = CATS.map(c => `<button type="button" data-cat="${c.k}" style="--c:${c.c}">${ic(c.k)}${c.n}</button>`).join('');
+const markCat = () => { for (const b of $('edCat').children) b.setAttribute('aria-pressed', b.dataset.cat === edCat); $('edSolarL').hidden = edCat !== 'home'; $('edSolar').placeholder = `leer = Standard (${defSolar()} %)`; };
+$('edCat').onclick = ev => { const b = ev.target.closest('button[data-cat]'); if (b) { edCat = b.dataset.cat; markCat(); } };
+function openOv(id) { lastFocus = document.activeElement; $(id).hidden = false; const f = $(id).querySelector('.x'); f && f.focus({preventScroll:true}); }
+function closeOv(id) { $(id).hidden = true; lastFocus && lastFocus.focus && lastFocus.focus({preventScroll:true}); }
+function openEdit(id) {
+ const e = cur().entries.get(id); if (!e) return;
+ edId = id; edCat = e.cat;
+ $('edDate').value = e.date; $('edDate').max = todayIso();
+ $('edKwh').value = String(e.kwh).replace('.', ',');
+ $('edSolar').value = typeof e.solar === 'number' ? String(e.solar) : '';
+ $('edNote').value = e.note || '';
+ markCat(); openOv('edit');
+}
+$('edSave').onclick = async () => {
+ const e = cur().entries.get(edId); if (!e) { closeOv('edit'); return; }
+ const v = num($('edKwh').value), d = $('edDate').value;
+ if (!(v > 0 && v < 1000)) { $('edKwh').focus(); toast('Bitte gültige kWh eingeben.'); return; }
+ if (!validDate(d)) { $('edDate').focus(); toast('Bitte ein Datum wählen.'); return; }
+ const sv = $('edSolar').value.trim(), sn = num(sv);
+ if (sv && edCat === 'home' && !(sn >= 0 && sn <= 100)) { $('edSolar').focus(); toast('Solaranteil bitte zwischen 0 und 100 %.'); return; }
+ closeOv('edit');
+ const ne = {...e, date:d, kwh:Math.round(v * 100) / 100, cat:edCat, note:$('edNote').value};
+ if (sv && edCat === 'home') ne.solar = sn; else delete ne.solar;
+ await write(ne);
+ toast('Geändert.');
+};
+$('edDel').onclick = async () => {
+ const id = edId; closeOv('edit');
+ const old = await remove(id);
+ if (old) toast(`${fk(old.kwh)} kWh vom ${fdate(old.date)} gelöscht`, 'Rückgängig', () => write(old));
+};
+for (const ov of document.querySelectorAll('.ov')) {
+ ov.addEventListener('click', ev => { if (ev.target === ov || ev.target.closest('[data-close]')) closeOv(ov.id); });
+}
+addEventListener('keydown', ev => { if (ev.key === 'Escape') for (const ov of document.querySelectorAll('.ov:not([hidden])')) closeOv(ov.id); });
+
+/* ---------- Import ---------- */
+let sample = null, imgMax = 1, ctl = null;
+async function initSample() {
+ if (!(window.claude && typeof window.claude.use === 'function')) { impUI(); return; }
+ try {
+  sample = await claude.use('sample');
+  if (sample) { const l = await sample.limits().catch(() => null); if (l && l.images) imgMax = l.images.maxCount || 1; else sample = null; }
+ } catch (e) { sample = null; }
+ impUI();
+}
+function impUI() { $('shotBox').hidden = !sample; $('shotNo').hidden = !!sample; if (!sample) $('txtBox').open = true; }
+$('impBtn').onclick = () => { if (!ready()) return; impUI(); openOv('imp'); };
+const msg = (t, busy) => { $('impMsg').innerHTML = (busy ? '<span class="spin"></span>' : '') + esc(t); };
+let shotUrls = [];
+$('shot').onchange = () => {
+ const files = [...$('shot').files].slice(0, imgMax);
+ for (const u of shotUrls) URL.revokeObjectURL(u);
+ shotUrls = files.map(f => URL.createObjectURL(f));
+ $('thumbs').innerHTML = shotUrls.map(u => `<img src="${u}" alt="Gewählter Screenshot">`).join('');
+ $('shotGo').disabled = !files.length;
+ if ($('shot').files.length > imgMax) msg(`Es werden die ersten ${imgMax} Bilder gelesen.`);
+};
+const ERR = {
+ rate_limited:'Gerade zu viele Anfragen. Bitte in ein paar Minuten nochmal.',
+ image_rejected:'Das Bild ließ sich nicht lesen. Ein anderes probieren (PNG oder JPG).',
+ invalid_json:'Nichts Verwertbares erkannt. Am besten nur die Liste mit Datum und kWh zeigen.',
+ empty_completion:'Nichts Verwertbares erkannt. Am besten nur die Liste mit Datum und kWh zeigen.',
+ refused:'Das Bild wurde nicht gelesen. Bitte nur den Ausschnitt mit der Liste nehmen.',
+ session_expired:'Bitte in Claude neu anmelden und nochmal versuchen.'};
+$('shotGo').onclick = async () => {
+ const files = [...$('shot').files].slice(0, imgMax); if (!files.length || !sample) return;
+ ctl = new AbortController();
+ $('shotGo').disabled = true; $('shotStop').hidden = false;
+ msg('Liest den Screenshot … meist 10 bis 40 Sekunden.', true);
+ const y = new Date().getFullYear();
+ const prompt = `Du siehst ${files.length > 1 ? files.length + ' Screenshots' : 'einen Screenshot'} einer Smartphone-App, die Ladevorgänge eines Elektroauto-Ladegeräts auflistet. Jede Listenzeile hat ein Datum (meist TT.MM.JJJJ) und eine Energiemenge in kWh, daneben oft Kosten.
+Lies jede Listenzeile aus. Ignoriere Monats-, Jahres- und Gesamtsummen im Kopfbereich sowie alle Euro-Beträge.
+Antworte nur mit JSON in genau dieser Form:
+{"eintraege":[{"datum":"${y}-12-17","kwh":19}]}
+Regeln: datum als JJJJ-MM-TT; fehlt das Jahr, nimm ${y}. kwh als Zahl mit Punkt als Dezimaltrenner. Jede Zeile genau einmal, auch wenn sie auf mehreren Screenshots zu sehen ist. Sind keine Ladevorgänge zu sehen: {"eintraege":[]}`;
+ try {
+  const r = await sample.json(prompt, {images:files, signal:ctl.signal});
+  const rows = (r && Array.isArray(r.eintraege) ? r.eintraege : []).map(x => ({date:String(x && x.datum || ''), kwh:num(x && x.kwh)}));
+  showRows(rows);
+ } catch (e) {
+  const c = e && e.code;
+  if (c === 'cancelled') msg('Abgebrochen.');
+  else if (['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed','images_unavailable'].includes(c)) { sample = null; impUI(); msg('Screenshot-Erkennung ist hier nicht erlaubt. „Text einfügen“ geht trotzdem.'); }
+  else msg(ERR[c] || 'Hat nicht geklappt. Bitte nochmal versuchen.');
+ } finally { $('shotGo').disabled = false; $('shotStop').hidden = true; }
+};
+$('shotStop').onclick = () => ctl && ctl.abort();
+
+function parseText(t) {
+ const now = new Date(), out = [];
+ const re = /(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})?(?![\d.])/g;
+ const ms = [...t.matchAll(re)];
+ ms.forEach((m, i) => {
+  let y, mo, d;
+  if (m[1]) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else {
+   d = +m[4]; mo = +m[5]; y = m[6] ? +m[6] : now.getFullYear(); if (y < 100) y += 2000;
+   if (!m[6] && new Date(y, mo - 1, d) > now) y--;
+  }
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return;
+  const seg = t.slice(m.index + m[0].length, i + 1 < ms.length ? ms[i + 1].index : t.length);
+  const k = seg.match(/(\d+(?:[.,]\d+)?)\s*kWh/i) || seg.split('\n')[0].match(/(\d+(?:[.,]\d+)?)/);
+  if (!k) return;
+  const r = {date:`${y}-${pad(mo)}-${pad(d)}`, kwh:num(k[1])}, low = seg.toLowerCase();
+  const c = /daheim|zuhause|zu hause|home/.test(low) ? 'home' : /arbeit|büro|firma|work/.test(low) ? 'work' : /sonst|unterwegs|on the road/.test(low) ? 'other' : null;
+  if (c) r.cat = c;
+  const sp = seg.match(/(\d{1,3})\s*%/); if (sp && +sp[1] <= 100) r.solar = +sp[1];
+  out.push(r);
+ });
+ return out;
+}
+const toIso = s => { s = String(s || '').trim(); let m;
+ if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+ if ((m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/))) return `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`;
+ return null; };
+function parseCsv(text) {
+ const lines = String(text).replace(/^\ufeff/, '').split(/\r?\n/).filter(l => l.trim());
+ if (lines.length < 2) return null;
+ const sep = lines[0].includes(';') ? ';' : lines[0].includes('\t') ? '\t' : ',';
+ const head = lines[0].split(sep).map(h => h.trim().toLowerCase());
+ const at = re => head.findIndex(h => re.test(h));
+ const iD = at(/^(datum|date)/), iK = at(/kwh/), iO = at(/^(ort|kategorie|cat)/), iS = at(/solar/), iN = at(/^(notiz|note)/);
+ if (iD < 0 || iK < 0) return null;
+ const out = [];
+ for (const l of lines.slice(1)) {
+  const p = l.split(sep), date = toIso(p[iD]), kwh = num(p[iK]);
+  if (!date || !(kwh > 0)) continue;
+  const r = {date, kwh};
+  if (iO >= 0) { const c = catFrom(p[iO]); if (c) r.cat = c; }
+  if (iS >= 0 && String(p[iS] || '').trim()) { const v = num(p[iS]); if (v >= 0 && v <= 100) r.solar = v; }
+  if (iN >= 0 && String(p[iN] || '').trim()) r.note = p[iN].trim();
+  out.push(r);
+ }
+ return out;
+}
+$('txtGo').onclick = () => {
+ const t = $('txt').value;
+ const rows = parseCsv(t) || parseText(t);
+ if (!rows.length) { msg('Keine Zeile mit Datum und kWh gefunden. Beispiel: 17.12.2026 19 kWh'); return; }
+ showRows(rows);
+};
+const isDup = r => [...cur().entries.values()].some(e => e.date === r.date && Math.abs(e.kwh - r.kwh) < 0.05);
+function showRows(rows) {
+ const seen = new Set(), t = todayIso();
+ const clean = rows.filter(r => validDate(r.date) && r.date <= t && r.kwh > 0 && r.kwh < 1000)
+  .filter(r => { const k = r.date + '|' + r.kwh; if (seen.has(k)) return false; seen.add(k); return true; })
+  .sort((a, b) => b.date.localeCompare(a.date));
+ S.imp = clean.map(r => ({...r, kwh:Math.round(r.kwh * 100) / 100, pre:r.cat || null, st:isDup(r) ? 'dup' : 'open'}));
+ const nd = S.imp.filter(r => r.st === 'dup').length;
+ const np = S.imp.filter(r => r.pre).length;
+ msg(!clean.length ? 'Nichts gefunden.' : nd === clean.length ? `Alle ${nd} Ladungen sind schon erfasst.` : `${clean.length} Ladungen gefunden${nd ? `, ${nd} davon schon erfasst` : ''}. ${np ? 'Ort ist schon vorgewählt: unten alle auf einmal übernehmen oder pro Zeile antippen.' : 'Pro Zeile den Ort antippen.'}`);
+ renderImp();
+}
+function renderImp() {
+ $('impRows').innerHTML = S.imp.map((r, i) => `<div class="ir${r.st === 'dup' ? ' dup' : ''}"><div class="w"><b>${fk(r.kwh)} kWh</b><small>${fdateY(r.date)}${typeof r.solar === 'number' && (r.pre || 'home') === 'home' ? ` · ${r.solar} % Solar` : ''}${r.note ? ' · ' + esc(r.note) : ''}${r.st === 'dup' ? ' · schon erfasst' : ''}</small></div>`
+  + (r.st === 'done' ? `<div class="ok">${ic(r.cat)}${CAT[r.cat].n}<button type="button" data-undo="${i}">rückgängig</button></div>`
+     : `<div class="cb">${CATS.map(c => `<button type="button" data-i="${i}" data-cat="${c.k}" style="--c:${c.c}" aria-pressed="${r.pre === c.k}" aria-label="${fk(r.kwh)} kWh am ${fdate(r.date)} als ${c.n}">${ic(c.k)}</button>`).join('')}</div>`) + '</div>').join('');
+ const open = S.imp.filter(r => r.st === 'open').length, pre = S.imp.filter(r => r.st === 'open' && r.pre).length;
+ $('impBulk').hidden = !open;
+ if (open) $('impBulk').innerHTML = (pre ? `<button type="button" class="btn pri" data-bulk="pre">${pre === open ? 'Alle ' + pre : pre} wie erkannt übernehmen</button>` : '')
+  + (open > pre ? `<span class="muted">${pre ? 'Rest' : `Alle ${open} offenen`} als</span>` + CATS.map(c => `<button type="button" class="btn" data-bulk="${c.k}">${c.n}</button>`).join('') : '');
+}
+async function takeRow(i, cat) {
+ const r = S.imp[i]; if (!r || r.st === 'done') return;
+ const e = {id:newId(), type:'entry', date:r.date, kwh:r.kwh, cat, ts:Date.now(), src:'import', note:r.note};
+ if (cat === 'home' && typeof r.solar === 'number') e.solar = r.solar;
+ r.st = 'done'; r.cat = cat; r.id = e.id; renderImp();
+ if (!(await write(e))) { r.st = 'open'; renderImp(); }
+}
+$('impRows').onclick = async ev => {
+ const u = ev.target.closest('button[data-undo]');
+ if (u) { const r = S.imp[+u.dataset.undo]; if (r && r.id) { await remove(r.id); r.st = isDup(r) ? 'dup' : 'open'; delete r.id; renderImp(); } return; }
+ const b = ev.target.closest('button[data-i]'); if (b) takeRow(+b.dataset.i, b.dataset.cat);
+};
+$('impBulk').onclick = async ev => {
+ const b = ev.target.closest('button[data-bulk]'); if (!b) return;
+ const k = b.dataset.bulk, pre = k === 'pre';
+ const idx = S.imp.map((r, i) => r.st === 'open' && (pre ? r.pre : !r.pre) ? i : -1).filter(i => i >= 0);
+ b.disabled = true;
+ for (const i of idx) { await takeRow(i, pre ? S.imp[i].pre : k); if (S.mode === 'cloud' && !S.demo) await new Promise(r => setTimeout(r, 30)); }
+ toast(pre ? `${idx.length} Ladungen übernommen.` : `${idx.length} Ladungen als ${CAT[k].n} übernommen.`);
+};
+
+/* ---------- Einstellungen, Export ---------- */
+const SUN = '<span class="ic" style="--c:#e8a100"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 2.8l2.1 2.1-1.4 1.4-2.1-2.1zm14.9 14.9 2.1 2.1-1.4 1.4-2.1-2.1zM2.8 19.8l2.1-2.1 1.4 1.4-2.1 2.1zM17.7 4.9l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg></span>';
+function renderPrices() {
+ $('prices').innerHTML = CATS.map(c => `<label class="pr" for="p-${c.k}">${ic(c.k)}<span>${c.k === 'home' ? 'Daheim Netz' : c.n}</span><input id="p-${c.k}" inputmode="decimal" autocomplete="off" placeholder="z. B. 0,32"><span class="muted">€/kWh</span></label>`).join('');
+ $('solarSet').innerHTML = `<label class="pr" for="s-pct">${SUN}<span>Solaranteil</span><input id="s-pct" inputmode="numeric" autocomplete="off" placeholder="z. B. 50"><span class="muted">%</span></label>`
+  + `<label class="pr" for="s-price">${SUN}<span>Solarstrom</span><input id="s-price" inputmode="decimal" autocomplete="off" placeholder="z. B. 0,08"><span class="muted">€/kWh</span></label>`;
+ fillPrices();
+ for (const c of CATS) $('p-' + c.k).oninput = ev => { cur().settings.price[c.k] = ev.target.value.trim(); saveSettings(); };
+ $('s-pct').oninput = ev => { cur().settings.solar = ev.target.value.trim(); saveSettings(); };
+ $('s-price').oninput = ev => { cur().settings.solarPrice = ev.target.value.trim(); saveSettings(); };
+}
+function fillPrices() {
+ const set = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = v || ''; };
+ for (const c of CATS) set('p-' + c.k, cur().settings.price[c.k]);
+ set('s-pct', cur().settings.solar); set('s-price', cur().settings.solarPrice);
+}
+
+const csv = () => 'Datum;kWh;Ort;Solar %;Notiz;Kosten €\n' + sorted().slice().reverse().map(e => {
+ const c = costOf(e), d = e.date.split('-');
+ return [`${d[2]}.${d[1]}.${d[0]}`, String(e.kwh).replace('.', ','), CAT[e.cat].n, typeof e.solar === 'number' ? e.solar : '', e.note || '', c ? c.toFixed(2).replace('.', ',') : ''].join(';');
+}).join('\n') + '\n';
+async function save(name, text) {
+ if (APP) { let ok = false; try { ok = APP.saveFile(name, text); } catch (e) {} toast(ok ? `Gespeichert in Download/Ladebuch: ${name}` : 'Speichern hat nicht geklappt.'); return; }
+ let dl = null;
+ try { dl = window.claude && window.claude.use ? await claude.use('downloads') : null; } catch (e) {}
+ if (dl) {
+  try { await dl.save({filename:name, data:text}); toast('Gespeichert.'); }
+  catch (e) { if (e && e.code !== 'declined') toast('Download ging hier nicht. „Als Text kopieren“ nutzen.'); }
+  return;
+ }
+ try {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type:'text/plain'})); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+ } catch (e) { toast('Download ging hier nicht. „Als Text kopieren“ nutzen.'); }
+}
+const stamp = () => todayIso();
+$('csvBtn').onclick = () => save(`ladebuch-${stamp()}.csv`, '\ufeff' + csv());
+$('jsonBtn').onclick = () => save(`ladebuch-backup-${stamp()}.json`, JSON.stringify({app:'ladebuch', v:1, entries:sorted(), settings:cur().settings}, null, 1));
+async function copyText(t) {
+ if (APP) { try { if (APP.copy(t)) return true; } catch (e) {} }
+ try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+ try { const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+}
+$('copyBtn').onclick = async () => toast(await copyText(csv()) ? `${cur().entries.size} Einträge als Text kopiert.` : 'Kopieren wurde blockiert.');
+$('pasteBtn').onclick = () => { if (!ready()) return; impUI(); $('txtBox').open = true; openOv('imp'); };
+
+const catFrom = s => { s = String(s || '').trim().toLowerCase(); return CAT[s] ? s : (CATS.find(c => c.n.toLowerCase() === s) || {}).k || ({zuhause:'home', arbeit:'work', sonst:'other', unterwegs:'other'})[s]; };
+$('restore').onchange = async ev => {
+ const f = ev.target.files[0]; ev.target.value = ''; if (!f || !ready()) return;
+ let text = ''; try { text = await f.text(); } catch (e) { toast('Datei ließ sich nicht lesen.'); return; }
+ let list = [];
+ try {
+  const j = JSON.parse(text); const arr = Array.isArray(j) ? j : j.entries;
+  list = (arr || []).map(x => ({id:x.id, date:x.date, kwh:num(x.kwh), cat:catFrom(x.cat), ts:+x.ts || Date.now(), solar:typeof x.solar === 'number' ? x.solar : undefined, note:x.note}));
+  if (j.settings && !S.demo) { mergeSettings(j.settings); saveSettings(); fillPrices(); }
+ } catch (e) {
+  list = (parseCsv(text) || []).filter(r => r.cat).map(r => ({...r, ts:Date.now()}));
+ }
+ const have = [...cur().entries.values()];
+ const add = list.filter(x => validEntry({...x})).filter(x => !(x.id && cur().entries.has(x.id)) && !have.some(e => e.date === x.date && e.cat === x.cat && Math.abs(e.kwh - x.kwh) < 0.05));
+ if (!add.length) { toast(list.length ? 'Alles war schon da.' : 'Keine Einträge in der Datei gefunden.'); return; }
+ toast(`Lese ${add.length} Einträge ein …`);
+ let ok = 0;
+ for (const x of add) { if (await write({...x, id:x.id && /^[\w.-]{1,60}$/.test(x.id) ? x.id : newId()})) ok++; if (S.mode === 'cloud') await new Promise(r => setTimeout(r, 40)); }
+ toast(`${ok} Einträge eingelesen.`);
+};
+
+$('migGo').onclick = async () => {
+ $('migNote').hidden = true; S.migDone = true;
+ let ok = 0; for (const e of S.migList || []) { if (await write({...e, type:'entry'})) ok++; await new Promise(r => setTimeout(r, 40)); }
+ if (ok === (S.migList || []).length) { try { localStorage.removeItem(LS); } catch (e) {} }
+ toast(`${ok} Einträge übernommen.`);
+};
+$('migNo').onclick = () => { $('migNote').hidden = true; S.migDone = true; };
+
+/* ---------- Beispieldaten ---------- */
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeDemo() {
+ const r = rng(20261218), m = new Map(), end = new Date(); end.setHours(0, 0, 0, 0);
+ const add = (d, cat, v) => { const id = 'd' + m.size; m.set(id, {id, type:'entry', date:iso(d), kwh:Math.round(v), cat, ts:m.size}); };
+ for (let d = new Date(end.getFullYear(), end.getMonth() - 5, 1); d < end; d.setDate(d.getDate() + 1)) {
+  const we = d.getDay() === 0 || d.getDay() === 6;
+  if (!we && r() < 0.34) add(d, 'work', 6 + r() * 12);
+  if (r() < (we ? 0.32 : 0.2)) add(d, 'home', 11 + r() * 29);
+  if (we && r() < 0.09) add(d, 'other', 14 + r() * 34);
+ }
+ return {entries:m, settings:{price:{home:'0,32', work:'0', other:'0,59'}, solar:'35', solarPrice:'0,08'}};
+}
+function setDemo(on) {
+ S.demo = on ? makeDemo() : null;
+ S.anchor = new Date(); S.showN = 30;
+ refresh(); fillPrices(); snap();
+ if (on) { toast('Beispieldaten geladen – nichts davon wird gespeichert.'); document.getElementById('stats').scrollIntoView({behavior:'smooth', block:'start'}); }
+}
+document.addEventListener('click', ev => { if (ev.target.closest('[data-demo]')) setDemo(true); });
+$('demoOff').onclick = () => setDemo(false);
+
+/* ---------- Gesamt ---------- */
+function setMode() {
+ const m = S.demo ? 'Beispieldaten' : {loading:'Verbinde …', cloud:'Speicher: Konto', local:APK ? 'Speicher: Handy' : 'Speicher: Gerät'}[S.mode];
+ $('mode').textContent = m;
+ $('demoNote').hidden = !S.demo;
+ $('demoBtn').textContent = S.demo ? 'Beispiel läuft' : 'Beispieldaten ansehen';
+ $('demoBtn').disabled = !!S.demo;
+ $('where').textContent = S.mode === 'cloud' ? 'Deine Einträge liegen privat in deinem Claude-Konto und sind auf jedem Gerät da, auf dem du dieses Ladebuch öffnest.'
+  : S.mode === 'local' ? (APK ? 'Deine Einträge liegen in der App auf diesem Handy und bleiben bei Updates erhalten. Beim Deinstallieren sind sie weg, also ab und zu „Backup speichern“.' : 'Deine Einträge liegen nur in diesem Browser. Für ein zweites Gerät oder zur Sicherheit ab und zu „Backup speichern“.') : '';
+}
+function refresh() { setMode(); renderDays(); renderDayList(); renderStats(); renderList(); fillPrices(); }
+
+const hot = window.claude && window.claude.hot;
+function snap() {}
+function start(d) {
+ d = d || {};
+ if (validDate(d.sel) && d.sel <= todayIso()) S.sel = d.sel;
+ if (['month', 'year', 'all'].includes(d.per)) S.per = d.per;
+ if (validDate(d.anchor)) S.anchor = parse(d.anchor);
+ if (CAT[d.flt]) S.flt = d.flt;
+ if (typeof d.kwh === 'string') $('kwh').value = d.kwh;
+ if (d.demo) S.demo = makeDemo();
+ renderPrices(); refresh();
+ connect(); initSample();
+}
+if (hot && hot.snapshot) hot.snapshot(() => ({kwh:$('kwh').value, sel:S.sel, per:S.per, anchor:iso(S.anchor), flt:S.flt, demo:!!S.demo}));
+if (hot && hot.ready) hot.ready(start); else start(hot && hot.data || {});
+
+window.ladebuchBack = () => {
+ const open = [...document.querySelectorAll('.ov:not([hidden])')];
+ open.forEach(o => closeOv(o.id));
+ return open.length > 0;
+};
+const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
+async function checkUpdate() {
+ if (!APP) return;
+ let v = ''; try { v = String(APP.version() || ''); } catch (e) {}
+ $('appVer').textContent = v ? `App-Version ${v}` : 'App';
+ if (!v) return;
+ try {
+  const r = await fetch('https://api.github.com/repos/Hiaselabs/ladebuch/releases/latest', {headers:{Accept:'application/vnd.github+json'}});
+  if (!r.ok) return;
+  const j = await r.json(), tag = String(j.tag_name || '').replace(/^v/, '');
+  if (/^[\d.]+$/.test(tag) && newer(tag, v)) { $('updTxt').textContent = `Version ${tag} ist da (du hast ${v}).`; $('updNote').hidden = false; }
+ } catch (e) {}
+}
+checkUpdate();
+
+let lastDay = todayIso();
+document.addEventListener('visibilitychange', () => {
+ if (document.visibilityState !== 'visible') return;
+ const t = todayIso(); if (t === lastDay) return;
+ if (S.sel === lastDay) S.sel = t;
+ lastDay = t; S.anchor = new Date(); refresh();
+});
+}
+</script>
+</body>
+</html>

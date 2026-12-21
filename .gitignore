@@ -1,0 +1,14 @@
+# Gradle / Android Studio
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/build.log
+android/tail.txt
+.idea/
+*.iml
+.DS_Store
+
+# Eigene Ladedaten gehören nicht ins Repo
+*.csv
+ladebuch-backup-*.json

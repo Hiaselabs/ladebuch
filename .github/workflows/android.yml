@@ -1,0 +1,63 @@
+name: Android-App bauen
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Java 17
+        run: echo "JAVA_HOME=${JAVA_HOME_17_X64:-$JAVA_HOME}" >> "$GITHUB_ENV"
+
+      - name: Signierschlüssel
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          # Liegt ein Secret vor, hat es Vorrang vor der Datei im Repo.
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > android/ladebuch.jks; fi
+          test -f android/ladebuch.jks
+
+      - name: APK bauen
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain assembleRelease 2>&1 | tee build.log
+
+      - name: Fehlerausschnitt anzeigen
+        if: failure()
+        working-directory: android
+        run: |
+          [ -f build.log ] || exit 0
+          grep -v '^\s*at ' build.log | tail -n 80 | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}' > tail.txt
+          echo "::error title=Gradle-Log::$(cat tail.txt)"
+
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="1.0.${{ github.run_number }}"
+          cp android/app/build/outputs/apk/release/app-release.apk Ladebuch.apk
+          gh release create "v$V" Ladebuch.apk \
+            --title "Ladebuch $V" \
+            --notes "Automatisch gebaut aus ${GITHUB_SHA::7}. Einfach über die installierte App drüberinstallieren, die Einträge bleiben erhalten." \
+            --latest
