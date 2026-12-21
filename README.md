@@ -13,6 +13,10 @@ Neueste Version: **[Ladebuch.apk](https://github.com/Hiaselabs/ladebuch/releases
 
 Jeder Push auf `main`, der `docs/` oder `android/` ändert, baut über GitHub Actions eine neue APK und legt ein Release an.
 
+## Web-Version
+
+Läuft auch direkt im Browser: **https://hiaselabs.github.io/ladebuch/** (Einträge bleiben im jeweiligen Browser).
+
 ## Aufbau
 
 | Ordner | Inhalt |
@@ -25,5 +29,5 @@ Standardwerte (in der App änderbar): Haushaltsstrom 0,37 €/kWh, Arbeit 0 €/
 
 ## Signierschlüssel
 
-Updates klappen nur, wenn jede APK mit demselben Schlüssel signiert ist. Der liegt als `android/ladebuch.jks` im Repo, solange es privat ist.
-Bevor das Repo öffentlich wird: Schlüssel als Secrets `KEYSTORE_B64` (base64 der Datei) und `KEYSTORE_PASSWORD` hinterlegen und die Datei aus dem Repo entfernen. Der Workflow nimmt dann automatisch das Secret.
+Updates klappen nur, wenn jede APK mit demselben Schlüssel signiert ist. Der Schlüssel liegt als `android/ladebuch.jks` im Repo, verschlüsselt (AES-256) mit einem langen Zufallspasswort.
+Das Passwort steht nur im Actions-Secret `KEYSTORE_PASSWORD`. Ohne das Secret baut der Workflow keine APK.

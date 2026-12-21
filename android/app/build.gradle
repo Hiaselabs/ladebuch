@@ -4,7 +4,8 @@ plugins {
 
 // Die Build-Nummer von GitHub Actions wird zur Versionsnummer, damit jedes Release ein Update ist.
 def runNo = (System.getenv('VERSION_CODE') ?: '0').toInteger()
-def keyPass = System.getenv('KEYSTORE_PASSWORD') ?: 'ladebuch-hiaselabs'
+// Das Passwort kommt nur aus dem Secret KEYSTORE_PASSWORD, nie aus dem Repo.
+def keyPass = System.getenv('KEYSTORE_PASSWORD')
 
 android {
     namespace 'io.github.hiaselabs.ladebuch'
@@ -30,7 +31,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.release
+            if (keyPass) signingConfig signingConfigs.release
         }
     }
 
