@@ -1,4 +1,5 @@
 name: Android-App bauen
+# Baut bei jedem Push auf main eine signierte APK und legt ein Release an.
 
 on:
   push:
