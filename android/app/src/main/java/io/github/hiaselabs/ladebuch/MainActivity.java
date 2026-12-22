@@ -374,10 +374,21 @@ public class MainActivity extends Activity {
         if (neu.getLongVersionCode() <= alt.getLongVersionCode()) {
             throw new Exception("Du hast schon die neueste Version (" + alt.versionName + ").");
         }
-        if (!Arrays.equals(certs(neu), certs(alt))) {
+        if (!sameKey(neu, alt)) {
             throw new Exception("Das Update ist mit einem anderen Schlüssel signiert als deine installierte App. "
                     + "Lösung: „Backup speichern“, App deinstallieren, neue Version installieren, Backup einlesen.");
         }
+    }
+
+    /** Gleicher Schlüssel, oder ein neuer, den der bisherige nachweislich abgelöst hat (Schlüsselwechsel ohne Neuinstallation). */
+    private static boolean sameKey(PackageInfo neu, PackageInfo alt) {
+        byte[] a = certs(alt), n = certs(neu);
+        if (a.length == 0 || n.length == 0) return false;
+        if (Arrays.equals(a, n)) return true;
+        if (neu.signingInfo == null || neu.signingInfo.hasMultipleSigners()) return false;
+        Signature[] past = neu.signingInfo.getSigningCertificateHistory();
+        if (past != null) for (Signature s : past) if (Arrays.equals(s.toByteArray(), a)) return true;
+        return false;
     }
 
     @SuppressWarnings("deprecation")
