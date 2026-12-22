@@ -58,16 +58,28 @@ button{cursor:pointer}
 .cat{border:0;border-radius:16px;background:var(--btn);color:var(--btnInk);min-height:84px;display:grid;justify-items:center;align-content:center;gap:6px;font-weight:600;font-size:15px;transition:transform .08s}
 .cat .ic{width:36px;height:36px}.cat .ic svg{width:20px;height:20px}
 .cat:active{transform:scale(.96)}
-.side h2{font-size:22px;margin-bottom:10px}
-.dl{display:grid;gap:6px;margin-bottom:14px}
-.dl button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:rgba(255,255,255,.08);border:0;border-radius:12px;padding:8px 12px;color:#fff;min-height:48px}
-.dl button .ic{width:26px;height:26px}.dl button .ic svg{width:15px;height:15px}
-.dl button b{margin-left:auto;font-family:"Red Hat Display",sans-serif;font-size:18px}
-.dl p{margin:0;color:rgba(255,255,255,.7);font-size:15px}
+#hist{--line:rgba(255,255,255,.16);--ink2:rgba(255,255,255,.75);--soft:rgba(255,255,255,.08)}
+.hh{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.hh h2{font-size:20px}
+.hh button{border:0;background:none;color:#fff;font-weight:600;font-size:15px;min-height:44px;padding:0 2px;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+#list.open{max-height:52vh;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
+#list p{margin:6px 0}
+.mh{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;padding:14px 0 6px;border-bottom:1px solid var(--line)}
+.mh span{color:var(--ink2);font-weight:500;font-size:15px}
+.it{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 2px;min-height:44px;color:#fff}
+.it:hover{background:var(--soft)}
+.it .ic{width:24px;height:24px}.it .ic svg{width:14px;height:14px}
+.it .w{font-variant-numeric:tabular-nums;white-space:nowrap}
+.it small{color:var(--ink2);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it b{font-family:"Red Hat Display",sans-serif;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#flt{display:flex;margin:4px 0 6px}#flt button{flex:1 1 auto;padding:8px 6px;font-size:14px}
+#flt button[aria-pressed=true]{background:#fff;color:#0b1f4b}
+.more{margin:12px 0;background:none;color:#fff;border-color:rgba(255,255,255,.35)}
+.form .ghost{margin-top:16px}
 .ghost{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:10px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-weight:600}
 .ghost svg{width:20px;height:20px;fill:currentColor}
 .hint{font-size:14px;color:rgba(255,255,255,.7);margin:10px 0 0}
-@media(min-width:900px){.top .wrap{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:start}.brand h1{font-size:40px}.side{padding-top:28px}}
+@media(min-width:900px){.top .wrap{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:start}.brand h1{font-size:40px}.form{grid-column:1;grid-row:2}#hist{grid-column:2;grid-row:2}}
 </style>
 <header class="top">
  <div class="wrap">
@@ -76,7 +88,14 @@ button{cursor:pointer}
    <h1>Ladebuch</h1>
    <span class="mode" id="mode">Verbinde …</span>
   </div>
-  <section aria-label="Ladung eintragen">
+  <section id="hist" aria-labelledby="histT">
+   <div class="hh"><h2 id="histT">Letzte Ladungen</h2><button type="button" id="histBtn" aria-expanded="false" aria-controls="list" hidden></button></div>
+   <div class="seg" id="flt" role="group" aria-label="Filter" hidden>
+    <button type="button" data-f="all" aria-pressed="true">Alle</button><button type="button" data-f="home" aria-pressed="false">Daheim</button><button type="button" data-f="work" aria-pressed="false">Arbeit</button><button type="button" data-f="other" aria-pressed="false">Sonstiges</button>
+   </div>
+   <div id="list"></div>
+  </section>
+  <section class="form" aria-label="Ladung eintragen">
    <p class="lbl" id="dayLbl">Wann hast du geladen?</p>
    <div class="days scroll" id="days" role="group" aria-labelledby="dayLbl"></div>
    <label class="kwhbox" id="kwhBox" for="kwh"><span class="vh">Geladene Energie in kWh</span>
@@ -85,12 +104,8 @@ button{cursor:pointer}
    </label>
    <p class="lbl">Wo? Antippen speichert sofort.</p>
    <div class="cats" id="cats"></div>
-  </section>
-  <section class="side" aria-labelledby="selT">
-   <h2 id="selT">Heute</h2>
-   <div class="dl" id="dayList"></div>
-   <button class="ghost" id="impBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm2 0v9.6l3.3-3.3a1 1 0 0 1 1.4 0l3.3 3.3 1.8-1.8a1 1 0 0 1 1.4 0l.8.8V5zm9.5 4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>Aus Screenshot oder Text übernehmen</button>
-   <p class="hint">Screenshot der Monatsliste deiner Lade-App rein, Ort pro Tag antippen, fertig.</p>
+   <button class="ghost" id="impBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm2 0v9.6l3.3-3.3a1 1 0 0 1 1.4 0l3.3 3.3 1.8-1.8a1 1 0 0 1 1.4 0l.8.8V5zm9.5 4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg><span id="impLbl">Aus Screenshot oder Text übernehmen</span></button>
+   <p class="hint" id="impHint">Screenshot der Monatsliste deiner Lade-App rein, Ort pro Tag antippen, fertig.</p>
   </section>
  </div>
 </header>
@@ -101,8 +116,7 @@ button{cursor:pointer}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600}
 .btn.pri{background:var(--band);border-color:var(--band);color:#fff}
 .btn:disabled{opacity:.45;cursor:default}
-main.wrap{display:grid;gap:8px 56px;padding-bottom:40px}
-@media(min-width:1000px){main.wrap{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}#notes{grid-column:1/-1}}
+main.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-bottom:40px}
 </style>
 <main class="wrap">
  <div id="notes">
@@ -183,26 +197,6 @@ tr.tot td{font-weight:700}
   <div class="empty" id="statEmpty" hidden><p id="emptyTxt">Noch keine Ladungen in diesem Zeitraum.</p><button class="btn pri" type="button" data-demo>Beispieldaten ansehen</button></div>
  </section>
 
-<style>
-#hist{padding-top:26px}
-#hist h2{font-size:clamp(28px,5vw,36px);margin:4px 0 14px}
-#flt{margin-bottom:14px;flex-wrap:wrap}
-.mh{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;padding:16px 0 6px;border-bottom:1px solid var(--line)}
-.mh span{color:var(--ink2);font-weight:500;font-size:15px}
-.it{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 2px;min-height:52px}
-.it:hover{background:var(--soft)}
-.it .ic{width:28px;height:28px}.it .ic svg{width:15px;height:15px}
-.it .w{display:grid}.it .w small{color:var(--ink2);font-size:14px}
-.it b{font-family:"Red Hat Display",sans-serif;font-size:19px;font-variant-numeric:tabular-nums}
-.more{margin-top:14px}
-</style>
- <section id="hist" aria-labelledby="histT">
-  <h2 id="histT">Verlauf</h2>
-  <div class="seg" id="flt" role="group" aria-label="Filter">
-   <button type="button" data-f="all" aria-pressed="true">Alle</button><button type="button" data-f="home" aria-pressed="false">Daheim</button><button type="button" data-f="work" aria-pressed="false">Arbeit</button><button type="button" data-f="other" aria-pressed="false">Sonstiges</button>
-  </div>
-  <div id="list"></div>
- </section>
 </main>
 
 <style>
@@ -362,7 +356,7 @@ const APP = window.LadebuchApp || null; // nur in der Android-App vorhanden
 const APK = !!APP;
 if (APK) document.documentElement.classList.add('apk');
 const S = {mode:'loading', entries:new Map(), settings:{price:{home:'0,37', work:'0', other:'0,52'}, solar:'0', solarPrice:'0,08'}, demo:null,
-  sel:todayIso(), per:'month', anchor:new Date(), flt:'all', showN:30, imp:[], migDone:false};
+  sel:todayIso(), per:'month', anchor:new Date(), flt:'all', showN:30, open:false, imp:[], migDone:false};
 const cur = () => S.demo || S;
 const loading = () => !S.demo && (S.mode === 'loading' || (S.mode === 'cloud' && !S.got));
 const price = k => { const v = num(cur().settings.price[k]); return v > 0 ? v : 0; };
@@ -516,18 +510,8 @@ function renderDays() {
  $('pick').onclick = ev => { try { ev.target.showPicker(); } catch (e) {} };
  $('pick').onchange = ev => { const v = ev.target.value; if (validDate(v) && v <= todayIso()) selectDay(v); };
 }
-function selectDay(k) { S.sel = k; renderDays(); renderDayList(); snap(); const b = $('days').querySelector('.day.on'); b && b.scrollIntoView({block:'nearest', inline:'nearest'}); }
+function selectDay(k) { S.sel = k; renderDays(); snap(); const b = $('days').querySelector('.day.on'); b && b.scrollIntoView({block:'nearest', inline:'nearest'}); }
 $('days').onclick = ev => { const b = ev.target.closest('button[data-d]'); if (b) selectDay(b.dataset.d); };
-
-function renderDayList() {
- const t = todayIso(), y = iso(new Date(Date.now() - 864e5));
- $('selT').textContent = S.sel === t ? 'Heute' : S.sel === y ? 'Gestern' : fdateY(S.sel);
- const list = [...cur().entries.values()].filter(e => e.date === S.sel).sort((a, b) => a.ts - b.ts);
- $('dayList').innerHTML = loading() ? '<p>Lädt …</p>' : list.length
-  ? list.map(e => `<button type="button" data-id="${esc(e.id)}">${ic(e.cat)}<span>${CAT[e.cat].n}${e.note ? ' · ' + esc(e.note) : ''}</span><b>${fk(e.kwh)} kWh</b></button>`).join('')
-  : '<p>Noch nichts eingetragen.</p>';
-}
-$('dayList').onclick = ev => { const b = ev.target.closest('button[data-id]'); if (b) openEdit(b.dataset.id); };
 
 async function quickSave(cat) {
  if (!ready()) return;
@@ -754,22 +738,32 @@ $('prev').onclick = () => shift(-1); $('next').onclick = () => shift(1);
 
 /* ---------- Verlauf ---------- */
 function sorted() { return [...cur().entries.values()].sort((a, b) => b.date.localeCompare(a.date) || b.ts - a.ts); }
+const FIRST = 4; // so viele Ladungen stehen immer oben
+const row = e => `<button type="button" class="it" data-id="${esc(e.id)}">${ic(e.cat)}<span class="w">${fdate(e.date)}</span><small>${CAT[e.cat].n}${typeof e.solar === 'number' ? ` · ${e.solar} % Solar` : ''}${e.note ? ' · ' + esc(e.note) : ''}</small><b>${fk(e.kwh)} kWh</b></button>`;
 function renderList() {
+ const n = cur().entries.size, hb = $('histBtn'), box = $('list');
+ if (n <= FIRST) { S.open = false; S.flt = 'all'; }
+ hb.hidden = n <= FIRST; hb.textContent = S.open ? 'Einklappen' : `Alle ${n} zeigen`; hb.setAttribute('aria-expanded', S.open);
+ $('flt').hidden = !S.open; box.classList.toggle('open', S.open);
+ $('histT').textContent = S.open ? 'Verlauf' : 'Letzte Ladungen';
  for (const b of $('flt').children) b.setAttribute('aria-pressed', b.dataset.f === S.flt);
+ if (loading()) { box.innerHTML = '<p class="muted">Lädt …</p>'; return; }
+ if (!n) { box.innerHTML = '<p class="muted">Noch keine Einträge.</p>'; return; }
+ if (!S.open) { box.innerHTML = sorted().slice(0, FIRST).map(row).join(''); return; }
  const arr = sorted().filter(e => S.flt === 'all' || e.cat === S.flt);
- if (loading()) { $('list').innerHTML = '<p class="muted">Lädt …</p>'; return; }
- if (!arr.length) { $('list').innerHTML = `<p class="muted">${cur().entries.size ? 'Keine Einträge für diesen Filter.' : 'Noch keine Einträge.'}</p>`; return; }
+ if (!arr.length) { box.innerHTML = '<p class="muted">Keine Einträge für diesen Filter.</p>'; return; }
  const mt = new Map();
  for (const e of arr) { const k = e.date.slice(0, 7); mt.set(k, (mt.get(k) || 0) + e.kwh); }
  let h = '', lastM = '';
  for (const e of arr.slice(0, S.showN)) {
   const k = e.date.slice(0, 7);
   if (k !== lastM) { lastM = k; h += `<div class="mh">${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}<span>${fk(mt.get(k))} kWh</span></div>`; }
-  h += `<button type="button" class="it" data-id="${esc(e.id)}">${ic(e.cat)}<span class="w">${fdate(e.date)}<small>${CAT[e.cat].n}${typeof e.solar === 'number' ? ` · ${e.solar} % Solar` : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></span><b>${fk(e.kwh)} kWh</b></button>`;
+  h += row(e);
  }
  if (arr.length > S.showN) h += `<button type="button" class="btn more" id="moreBtn">Weitere ${Math.min(60, arr.length - S.showN)} von ${arr.length - S.showN} zeigen</button>`;
- $('list').innerHTML = h;
+ box.innerHTML = h;
 }
+$('histBtn').onclick = () => { S.open = !S.open; S.flt = 'all'; S.showN = 30; renderList(); $('list').scrollTop = 0; };
 $('list').onclick = ev => {
  if (ev.target.id === 'moreBtn') { S.showN += 60; renderList(); return; }
  const b = ev.target.closest('button[data-id]'); if (b) openEdit(b.dataset.id);
@@ -826,7 +820,10 @@ async function initSample() {
  } catch (e) { sample = null; }
  impUI();
 }
-function impUI() { $('shotBox').hidden = !sample; $('shotNo').hidden = !!sample; if (!sample) $('txtBox').open = true; }
+function impUI() {
+ $('impLbl').textContent = sample ? 'Aus Screenshot oder Text übernehmen' : 'Aus Text übernehmen';
+ $('impHint').textContent = sample ? 'Screenshot der Monatsliste deiner Lade-App rein, Ort pro Tag antippen, fertig.' : 'Text mit Datum und kWh einfügen, Ort antippen, fertig.';
+ $('shotBox').hidden = !sample; $('shotNo').hidden = !!sample; if (!sample) $('txtBox').open = true; }
 $('impBtn').onclick = () => { if (!ready()) return; impUI(); openOv('imp'); };
 const msg = (t, busy) => { $('impMsg').innerHTML = (busy ? '<span class="spin"></span>' : '') + esc(t); };
 let shotUrls = [];
@@ -1072,7 +1069,7 @@ function setMode() {
   : S.mode === 'local' ? (APK ? 'Deine Einträge liegen in der App auf diesem Handy und bleiben bei Updates erhalten. Beim Deinstallieren sind sie weg, also ab und zu „Backup speichern“.' : 'Deine Einträge liegen nur in diesem Browser. Für ein zweites Gerät oder zur Sicherheit ab und zu „Backup speichern“.') : '';
 }
 function refresh() {
- for (const f of [setMode, renderDays, renderDayList, renderStats, renderList, fillPrices]) {
+ for (const f of [setMode, renderDays, renderStats, renderList, fillPrices]) {
   try { f(); } catch (e) { logErr(`${f.name}: ${e && e.message || e}`); }
  }
 }
