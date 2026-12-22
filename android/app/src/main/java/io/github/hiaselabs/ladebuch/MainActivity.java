@@ -1,16 +1,25 @@
 package io.github.hiaselabs.ladebuch;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
@@ -23,11 +32,24 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
+import org.json.JSONObject;
+
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Arrays;
+import java.util.Date;
 import java.util.HashMap;
+import java.util.Locale;
 
 /**
  * Zeigt das Ladebuch (assets/index.html) in einer WebView.
@@ -39,12 +61,17 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net"; // nie ändern
     private static final String START = "https://" + HOST + "/index.html";
     private static final int PICK_FILE = 41;
+    private static final String INSTALL_ACTION = "io.github.hiaselabs.ladebuch.INSTALL_STATUS";
+    private static final String LOG_FILE = "fehler.log";
 
     private WebView web;
     private ValueCallback<Uri[]> pendingFiles;
+    private BroadcastReceiver installReceiver;
+    private volatile boolean updating;
 
     @Override
     protected void onCreate(Bundle state) {
+        installCrashLogger();
         super.onCreate(state);
 
         FrameLayout root = new FrameLayout(this);
@@ -88,6 +115,7 @@ public class MainActivity extends Activity {
                     InputStream in = getAssets().open(path.substring(1));
                     return new WebResourceResponse(mime(path), "utf-8", in);
                 } catch (Exception e) {
+                    log("Datei fehlt in der App: " + path);
                     return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
                             new HashMap<>(), new ByteArrayInputStream(new byte[0]));
                 }
@@ -120,12 +148,14 @@ public class MainActivity extends Activity {
                     startActivityForResult(pick, PICK_FILE);
                 } catch (ActivityNotFoundException e) {
                     pendingFiles = null;
+                    log("Kein Dateiauswähler gefunden");
                     return false;
                 }
                 return true;
             }
         });
 
+        registerInstallReceiver();
         web.loadUrl(START);
     }
 
@@ -160,14 +190,243 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (installReceiver != null) {
+            try { unregisterReceiver(installReceiver); } catch (Exception ignored) { }
+        }
         if (web != null) web.destroy();
         super.onDestroy();
+    }
+
+    // ---------------------------------------------------------------- Fehlerprotokoll
+
+    private void installCrashLogger() {
+        Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            StringWriter sw = new StringWriter();
+            e.printStackTrace(new PrintWriter(sw));
+            log("Absturz: " + sw);
+            if (prev != null) prev.uncaughtException(t, e);
+        });
+    }
+
+    private synchronized void log(String msg) {
+        try {
+            File f = new File(getFilesDir(), LOG_FILE);
+            if (f.length() > 64 * 1024) f.delete(); // nicht endlos wachsen lassen
+            String ts = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.GERMANY).format(new Date());
+            try (FileOutputStream out = new FileOutputStream(f, true)) {
+                out.write((ts + " [App " + versionName() + ", Android " + Build.VERSION.RELEASE + ", "
+                        + Build.MANUFACTURER + " " + Build.MODEL + "] " + msg + "\n").getBytes(StandardCharsets.UTF_8));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private String readLog() {
+        File f = new File(getFilesDir(), LOG_FILE);
+        if (!f.exists()) return "";
+        try (FileInputStream in = new FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
+            int n = in.read(b);
+            return new String(b, 0, Math.max(n, 0), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    // ---------------------------------------------------------------- Update in der App
+
+    private void status(String state, String msg) {
+        if (!"progress".equals(state)) log("Update " + state + ": " + msg);
+        String js = "window.ladebuchUpdate && window.ladebuchUpdate(" + JSONObject.quote(state) + "," + JSONObject.quote(msg) + ")";
+        runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+    }
+
+    private void registerInstallReceiver() {
+        installReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) {
+                int code = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+                String text = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+                if (code == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                    Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
+                    if (confirm != null) {
+                        confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        try {
+                            startActivity(confirm);
+                            status("confirm", "Bitte im Android-Dialog auf „Aktualisieren“ tippen.");
+                        } catch (Exception e) {
+                            updating = false;
+                            status("error", "Android-Dialog ließ sich nicht öffnen: " + e);
+                        }
+                    }
+                    return;
+                }
+                updating = false;
+                if (code == PackageInstaller.STATUS_SUCCESS) {
+                    status("done", "Update installiert.");
+                } else {
+                    status("error", installError(code, text));
+                }
+            }
+        };
+        IntentFilter f = new IntentFilter(INSTALL_ACTION);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(installReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(installReceiver, f);
+        }
+    }
+
+    private static String installError(int code, String text) {
+        String why;
+        switch (code) {
+            case PackageInstaller.STATUS_FAILURE_ABORTED: why = "Abgebrochen."; break;
+            case PackageInstaller.STATUS_FAILURE_BLOCKED: why = "Von Android oder Play Protect blockiert."; break;
+            case PackageInstaller.STATUS_FAILURE_CONFLICT: why = "Passt nicht zur installierten App (anderer Schlüssel?)."; break;
+            case PackageInstaller.STATUS_FAILURE_INCOMPATIBLE: why = "Nicht mit diesem Handy kompatibel."; break;
+            case PackageInstaller.STATUS_FAILURE_INVALID: why = "Die Datei ist beschädigt oder unvollständig."; break;
+            case PackageInstaller.STATUS_FAILURE_STORAGE: why = "Zu wenig Speicherplatz."; break;
+            default: why = "Installation fehlgeschlagen.";
+        }
+        return why + (text != null && !text.isEmpty() ? " (" + text + ")" : "") + " Code " + code;
+    }
+
+    private void runUpdate(String url) {
+        if (updating) { status("error", "Ein Update läuft schon."); return; }
+        if (url == null || !url.startsWith("https://github.com/Hiaselabs/ladebuch/releases/")) {
+            status("error", "Ungültige Update-Adresse.");
+            return;
+        }
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            status("permission", "Einmal erlauben: Ladebuch darf Apps installieren. Danach nochmal auf „Jetzt aktualisieren“ tippen.");
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception e) {
+                    log("Einstellung „Unbekannte Apps“ nicht gefunden: " + e);
+                }
+            });
+            return;
+        }
+        updating = true;
+        new Thread(() -> {
+            File apk = new File(getCacheDir(), "update.apk");
+            try {
+                download(url, apk);
+                status("progress", "Prüfe die neue Version …");
+                verify(apk);
+                status("progress", "Installiere …");
+                install(apk);
+            } catch (Exception e) {
+                updating = false;
+                status("error", e.getMessage() != null ? e.getMessage() : e.toString());
+            }
+        }, "update").start();
+    }
+
+    private void download(String url, File target) throws Exception {
+        HttpURLConnection c = null;
+        for (int hop = 0; hop < 6; hop++) { // GitHub leitet auf einen Download-Server um
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            int code = c.getResponseCode();
+            if (code >= 300 && code < 400) {
+                String next = c.getHeaderField("Location");
+                c.disconnect();
+                if (next == null || !next.startsWith("https://")) throw new Exception("Download umgeleitet auf ungültige Adresse.");
+                url = next;
+                continue;
+            }
+            if (code != 200) throw new Exception("Download fehlgeschlagen: HTTP " + code + ". Kein Internet oder GitHub nicht erreichbar?");
+            break;
+        }
+        long total = c.getContentLengthLong(), got = 0;
+        int lastPct = -1;
+        try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(target)) {
+            byte[] buf = new byte[32 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                got += n;
+                if (total > 0) {
+                    int pct = (int) (got * 100 / total);
+                    if (pct != lastPct && pct % 10 == 0) { lastPct = pct; status("progress", "Lade herunter … " + pct + " %"); }
+                }
+            }
+        } finally {
+            c.disconnect();
+        }
+        if (total > 0 && got != total) throw new Exception("Download unvollständig (" + got + " von " + total + " Bytes). Bitte nochmal versuchen.");
+    }
+
+    @SuppressWarnings("deprecation")
+    private void verify(File apk) throws Exception {
+        PackageManager pm = getPackageManager();
+        int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        PackageInfo neu = pm.getPackageArchiveInfo(apk.getPath(), flags);
+        if (neu == null) throw new Exception("Die heruntergeladene Datei ist keine gültige APK.");
+        PackageInfo alt = pm.getPackageInfo(getPackageName(), flags);
+        if (!getPackageName().equals(neu.packageName)) throw new Exception("Falsche App im Update: " + neu.packageName);
+        if (neu.getLongVersionCode() <= alt.getLongVersionCode()) {
+            throw new Exception("Du hast schon die neueste Version (" + alt.versionName + ").");
+        }
+        if (!Arrays.equals(certs(neu), certs(alt))) {
+            throw new Exception("Das Update ist mit einem anderen Schlüssel signiert als deine installierte App. "
+                    + "Lösung: „Backup speichern“, App deinstallieren, neue Version installieren, Backup einlesen.");
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static byte[] certs(PackageInfo p) {
+        Signature[] s = null;
+        if (Build.VERSION.SDK_INT >= 28 && p.signingInfo != null) s = p.signingInfo.getApkContentsSigners();
+        if (s == null) s = p.signatures;
+        if (s == null || s.length == 0) return new byte[0];
+        return s[0].toByteArray();
+    }
+
+    private void install(File apk) throws Exception {
+        PackageInstaller pi = getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(getPackageName());
+        params.setSize(apk.length());
+        if (Build.VERSION.SDK_INT >= 31) {
+            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        }
+        int id = pi.createSession(params);
+        try (PackageInstaller.Session session = pi.openSession(id)) {
+            try (InputStream in = new FileInputStream(apk); OutputStream out = session.openWrite("ladebuch.apk", 0, apk.length())) {
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                session.fsync(out);
+            }
+            Intent cb = new Intent(INSTALL_ACTION).setPackage(getPackageName());
+            int pf = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            PendingIntent pending = PendingIntent.getBroadcast(this, id, cb, pf);
+            session.commit(pending.getIntentSender());
+        }
+    }
+
+    // ---------------------------------------------------------------- Hilfen
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
     }
 
     private void open(Uri u) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, u));
-        } catch (ActivityNotFoundException ignored) {
+        } catch (ActivityNotFoundException e) {
+            log("Kein Programm für Link: " + u);
         }
     }
 
@@ -178,6 +437,9 @@ public class MainActivity extends Activity {
         if (path.endsWith(".json")) return "application/json";
         if (path.endsWith(".png")) return "image/png";
         if (path.endsWith(".svg")) return "image/svg+xml";
+        if (path.endsWith(".woff2")) return "font/woff2";
+        if (path.endsWith(".woff")) return "font/woff";
+        if (path.endsWith(".txt")) return "text/plain";
         return "application/octet-stream";
     }
 
@@ -185,11 +447,32 @@ public class MainActivity extends Activity {
     private class Bridge {
         @JavascriptInterface
         public String version() {
-            try {
-                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            } catch (Exception e) {
-                return "";
-            }
+            return versionName();
+        }
+
+        @JavascriptInterface
+        public boolean canSelfUpdate() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public void installUpdate(String url) {
+            runUpdate(url);
+        }
+
+        @JavascriptInterface
+        public String errorLog() {
+            return readLog();
+        }
+
+        @JavascriptInterface
+        public void clearErrorLog() {
+            new File(getFilesDir(), LOG_FILE).delete();
+        }
+
+        @JavascriptInterface
+        public void logError(String msg) {
+            log("Seite: " + msg);
         }
 
         @JavascriptInterface
@@ -201,13 +484,14 @@ public class MainActivity extends Activity {
                         : name.endsWith(".csv") ? "text/csv" : "text/plain");
                 v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/Ladebuch");
                 Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                if (uri == null) return false;
+                if (uri == null) throw new Exception("Download-Ordner nicht beschreibbar");
                 try (OutputStream out = getContentResolver().openOutputStream(uri)) {
-                    if (out == null) return false;
+                    if (out == null) throw new Exception("Datei ließ sich nicht öffnen");
                     out.write(text.getBytes(StandardCharsets.UTF_8));
                 }
                 return true;
             } catch (Exception e) {
+                log("Speichern von " + name + " fehlgeschlagen: " + e);
                 return false;
             }
         }
@@ -219,6 +503,7 @@ public class MainActivity extends Activity {
                 cm.setPrimaryClip(ClipData.newPlainText("Ladebuch", text));
                 return true;
             } catch (Exception e) {
+                log("Kopieren fehlgeschlagen: " + e);
                 return false;
             }
         }

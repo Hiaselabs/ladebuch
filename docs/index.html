@@ -108,7 +108,7 @@ main.wrap{display:grid;gap:8px 56px;padding-bottom:40px}
  <div id="notes">
   <p class="note" id="demoNote" hidden><span><b>Beispieldaten</b> – erfunden, nichts davon wird gespeichert.</span><button class="btn" id="demoOff" type="button">Beispiel beenden</button></p>
   <p class="note" id="sysNote" hidden></p>
-  <p class="note" id="updNote" hidden><span id="updTxt"></span><a class="btn pri" id="updGo" href="https://github.com/Hiaselabs/ladebuch/releases/latest">Update laden</a></p>
+  <p class="note" id="updNote" hidden><span id="updTxt" aria-live="polite"></span><button class="btn pri" type="button" id="updRun" hidden>Jetzt aktualisieren</button><a class="btn" id="updGo" href="https://github.com/Hiaselabs/ladebuch/releases/latest">Im Browser laden</a></p>
   <p class="note" id="migNote" hidden><span id="migTxt"></span><button class="btn pri" id="migGo" type="button">Übernehmen</button><button class="btn" id="migNo" type="button">Nein</button></p>
  </div>
 
@@ -248,6 +248,11 @@ tr.tot td{font-weight:700}
    </div>
   </div>
   <p class="muted" id="where"></p>
+  <details id="logBox"><summary>Fehlerprotokoll <span class="muted" id="logCount"></span></summary>
+   <p class="muted">Hier landen Fehler aus der App, zum Beispiel ein fehlgeschlagenes Update. Zum Melden einfach kopieren und schicken.</p>
+   <pre id="logOut" style="white-space:pre-wrap;font-size:13px;max-height:320px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px"></pre>
+   <div class="row"><button class="btn" type="button" id="logCopy">Kopieren</button><button class="btn" type="button" id="logClear">Leeren</button></div>
+  </details>
   <p class="muted app" id="verRow"><span id="appVer"></span> · <a href="https://github.com/Hiaselabs/ladebuch/releases/latest">Neueste Version auf GitHub</a></p>
  </div>
 </section>
@@ -1066,7 +1071,11 @@ function setMode() {
  $('where').textContent = S.mode === 'cloud' ? 'Deine Einträge liegen privat in deinem Claude-Konto und sind auf jedem Gerät da, auf dem du dieses Ladebuch öffnest.'
   : S.mode === 'local' ? (APK ? 'Deine Einträge liegen in der App auf diesem Handy und bleiben bei Updates erhalten. Beim Deinstallieren sind sie weg, also ab und zu „Backup speichern“.' : 'Deine Einträge liegen nur in diesem Browser. Für ein zweites Gerät oder zur Sicherheit ab und zu „Backup speichern“.') : '';
 }
-function refresh() { setMode(); renderDays(); renderDayList(); renderStats(); renderList(); fillPrices(); }
+function refresh() {
+ for (const f of [setMode, renderDays, renderDayList, renderStats, renderList, fillPrices]) {
+  try { f(); } catch (e) { logErr(`${f.name}: ${e && e.message || e}`); }
+ }
+}
 
 const hot = window.claude && window.claude.hot;
 function snap() {}
@@ -1090,6 +1099,7 @@ window.ladebuchBack = () => {
  return open.length > 0;
 };
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
+let updUrl = '';
 async function checkUpdate() {
  if (!APP) return;
  let v = ''; try { v = String(APP.version() || ''); } catch (e) {}
@@ -1099,10 +1109,54 @@ async function checkUpdate() {
   const r = await fetch('https://api.github.com/repos/Hiaselabs/ladebuch/releases/latest', {headers:{Accept:'application/vnd.github+json'}});
   if (!r.ok) return;
   const j = await r.json(), tag = String(j.tag_name || '').replace(/^v/, '');
-  if (/^[\d.]+$/.test(tag) && newer(tag, v)) { $('updTxt').textContent = `Version ${tag} ist da (du hast ${v}).`; $('updNote').hidden = false; }
+  const a = (j.assets || []).find(x => x.name === 'Ladebuch.apk');
+  if (/^[\d.]+$/.test(tag) && newer(tag, v)) {
+   updUrl = a ? a.browser_download_url : '';
+   $('updTxt').textContent = `Version ${tag} ist da (du hast ${v}).`;
+   $('updRun').hidden = !(updUrl && APP.canSelfUpdate);
+   $('updNote').hidden = false;
+  }
  } catch (e) {}
 }
+$('updRun').onclick = () => {
+ $('updRun').disabled = true;
+ $('updTxt').textContent = 'Starte Update …';
+ try { APP.installUpdate(updUrl); } catch (e) { window.ladebuchUpdate('error', String(e)); }
+};
+window.ladebuchUpdate = (state, msg) => {
+ $('updNote').hidden = false;
+ $('updTxt').textContent = msg;
+ if (state === 'error') { logErr('Update: ' + msg); $('updRun').disabled = false; $('updRun').textContent = 'Nochmal versuchen'; }
+ if (state === 'permission') { $('updRun').disabled = false; }
+ if (state === 'done') { $('updRun').hidden = true; }
+};
 checkUpdate();
+
+/* ---------- Fehlerprotokoll ---------- */
+const LOGK = 'ladebuch.log';
+function logErr(msg) {
+ const line = `${new Date().toLocaleString('de-DE')} ${String(msg).slice(0, 500)}`;
+ try { const a = JSON.parse(localStorage.getItem(LOGK) || '[]'); a.push(line); localStorage.setItem(LOGK, JSON.stringify(a.slice(-60))); } catch (e) {}
+ try { APP && APP.logError(String(msg).slice(0, 500)); } catch (e) {}
+ renderLog();
+}
+function logText() {
+ let page = [];
+ try { page = JSON.parse(localStorage.getItem(LOGK) || '[]'); } catch (e) {}
+ let app = ''; try { app = APP ? String(APP.errorLog() || '') : ''; } catch (e) {}
+ return [app.trim() ? 'App:\n' + app.trim() : '', page.length ? 'Seite:\n' + page.join('\n') : ''].filter(Boolean).join('\n\n');
+}
+function renderLog() {
+ const t = logText();
+ $('logOut').textContent = t || 'Keine Fehler aufgezeichnet.';
+ const n = t ? t.split('\n').filter(l => /^\d/.test(l)).length : 0;
+ $('logCount').textContent = n ? `(${n})` : '';
+}
+$('logCopy').onclick = async () => toast(await copyText(logText() || 'Keine Fehler.') ? 'Fehlerprotokoll kopiert.' : 'Kopieren wurde blockiert.');
+$('logClear').onclick = () => { try { localStorage.removeItem(LOGK); } catch (e) {} try { APP && APP.clearErrorLog(); } catch (e) {} renderLog(); toast('Protokoll geleert.'); };
+addEventListener('error', e => logErr(`${e.message || 'Fehler'} (${(e.filename || '').split('/').pop()}:${e.lineno || ''})`));
+addEventListener('unhandledrejection', e => logErr('Unbehandelt: ' + (e.reason && e.reason.message || e.reason)));
+renderLog();
 
 let lastDay = todayIso();
 document.addEventListener('visibilitychange', () => {
