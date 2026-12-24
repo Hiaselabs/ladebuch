@@ -9,6 +9,12 @@ android/tail.txt
 *.iml
 .DS_Store
 
+# Signierschlüssel nie einchecken
+*.jks
+*.keystore
+*.p12
+*.b64
+
 # Eigene Ladedaten gehören nicht ins Repo
 *.csv
 ladebuch-backup-*.json

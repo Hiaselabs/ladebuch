@@ -4,7 +4,8 @@ plugins {
 
 // Die Build-Nummer von GitHub Actions wird zur Versionsnummer, damit jedes Release ein Update ist.
 def runNo = (System.getenv('VERSION_CODE') ?: '0').toInteger()
-// Das Passwort kommt nur aus dem Secret KEYSTORE_PASSWORD, nie aus dem Repo.
+// Schlüsseldatei und Passwort kommen nur aus den Secrets KEYSTORE_B64 und KEYSTORE_PASSWORD, nie aus dem Repo.
+def keyFile = System.getenv('KEYSTORE_FILE')
 def keyPass = System.getenv('KEYSTORE_PASSWORD')
 
 android {
@@ -21,7 +22,7 @@ android {
 
     signingConfigs {
         release {
-            storeFile rootProject.file('ladebuch.jks')
+            if (keyFile) storeFile file(keyFile)
             storePassword keyPass
             keyAlias 'ladebuch'
             keyPassword keyPass
@@ -31,7 +32,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            if (keyPass) signingConfig signingConfigs.release
+            if (keyFile && keyPass) signingConfig signingConfigs.release
         }
     }
 

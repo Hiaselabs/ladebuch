@@ -26,28 +26,39 @@ jobs:
       - name: Java 17
         run: echo "JAVA_HOME=${JAVA_HOME_17_X64:-$JAVA_HOME}" >> "$GITHUB_ENV"
 
-      - name: Schlüsselpasswort vorhanden?
+      - name: Signierschlüssel aus den Secrets holen
         id: key
         env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::warning title=Secret fehlt::KEYSTORE_PASSWORD ist nicht hinterlegt, deshalb wird keine APK gebaut."
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning title=Secret fehlt::KEYSTORE_B64 oder KEYSTORE_PASSWORD ist nicht hinterlegt, deshalb wird keine APK gebaut."
             echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          KS="$RUNNER_TEMP/ladebuch.jks"
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$KS" \
+            || { echo "::error title=Schlüssel::KEYSTORE_B64 ist unvollständig oder falsch kopiert."; exit 1; }
+          keytool -list -keystore "$KS" -alias ladebuch -storepass:env KEYSTORE_PASSWORD > /dev/null \
+            || { echo "::error title=Schlüssel::KEYSTORE_B64 und KEYSTORE_PASSWORD passen nicht zusammen."; exit 1; }
+          echo "ok=true" >> "$GITHUB_OUTPUT"
 
       - name: APK bauen
         if: steps.key.outputs.ok == 'true'
         working-directory: android
         env:
           VERSION_CODE: ${{ github.run_number }}
+          KEYSTORE_FILE: ${{ runner.temp }}/ladebuch.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
           set -o pipefail
           ./gradlew --no-daemon --console=plain assembleRelease 2>&1 | tee build.log
+
+      - name: Schlüssel vom Runner löschen
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ladebuch.jks"
 
       - name: Fehlerausschnitt anzeigen
         if: failure()

@@ -29,5 +29,9 @@ Standardwerte (in der App änderbar): Haushaltsstrom 0,37 €/kWh, Arbeit 0 €/
 
 ## Signierschlüssel
 
-Updates klappen nur, wenn jede APK mit demselben Schlüssel signiert ist. Der Schlüssel liegt als `android/ladebuch.jks` im Repo, verschlüsselt (AES-256) mit einem langen Zufallspasswort.
-Das Passwort steht nur im Actions-Secret `KEYSTORE_PASSWORD`. Ohne das Secret baut der Workflow keine APK.
+Updates klappen nur, wenn jede APK mit demselben Schlüssel signiert ist. Der Schlüssel liegt nicht im Repo, sondern in zwei Actions-Secrets:
+
+- `KEYSTORE_B64`: die Schlüsseldatei als Base64-Text
+- `KEYSTORE_PASSWORD`: das Passwort dazu
+
+Fehlt eines davon, baut der Workflow keine APK.
