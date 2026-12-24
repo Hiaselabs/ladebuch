@@ -11,9 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
 concurrency:
   group: apk
@@ -28,8 +26,46 @@ jobs:
       - name: Java 17
         run: echo "JAVA_HOME=${JAVA_HOME_17_X64:-$JAVA_HOME}" >> "$GITHUB_ENV"
 
+      - name: APK bauen
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain assembleRelease 2>&1 | tee build.log
+
+      - name: Fehlerausschnitt anzeigen
+        if: failure()
+        working-directory: android
+        run: |
+          [ -f build.log ] || exit 0
+          grep -v '^\s*at ' build.log | tail -n 80 | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}' > tail.txt
+          echo "::error title=Gradle-Log::$(cat tail.txt)"
+
+      - run: cp android/app/build/outputs/apk/release/app-release-unsigned.apk roh.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: roh
+          path: roh.apk
+          retention-days: 3
+
+  # Eigener Job: Nur hier gibt es die Signierschlüssel und Schreibrechte. Der Bau mit fremden Paketen sieht beides nicht.
+  veroeffentlichen:
+    needs: apk
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: roh
+
       - name: Signierschlüssel aus den Secrets holen
-        id: key
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -43,25 +79,11 @@ jobs:
             || { echo "::error title=Schlüssel::KEYSTORE_B64 ist unvollständig oder falsch kopiert."; exit 1; }
           keytool -list -keystore "$KS" -alias ladebuch -storepass:env KEYSTORE_PASSWORD > /dev/null \
             || { echo "::error title=Schlüssel::KEYSTORE_B64 und KEYSTORE_PASSWORD passen nicht zusammen."; exit 1; }
-          echo "ok=true" >> "$GITHUB_OUTPUT"
-
-      - name: APK bauen
-        if: steps.key.outputs.ok == 'true'
-        working-directory: android
-        env:
-          VERSION_CODE: ${{ github.run_number }}
-          KEYSTORE_FILE: ${{ runner.temp }}/ladebuch.jks
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: |
-          chmod +x gradlew
-          set -o pipefail
-          ./gradlew --no-daemon --console=plain assembleRelease 2>&1 | tee build.log
 
       # Der Schlüssel wurde am 24.12.2026 gewechselt (siehe schluesselwechsel.yml, Zweig android-signing).
       # Deshalb wird die APK mit dem neuen Schlüssel und dem Nachweis des Wechsels neu signiert. Klappt das nicht,
       # bricht der Lauf ab, damit nie wieder eine Version nur mit dem alten Schlüssel erscheint.
       - name: Mit dem neuen Schlüssel signieren
-        if: steps.key.outputs.ok == 'true'
         env:
           ALT_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
           NEU_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -76,34 +98,26 @@ jobs:
           git show FETCH_HEAD:lineage > "$D/lineage"
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 1000000 -in "$D/release.p12.enc" -out "$D/neu.p12" -pass env:NEU_PASS \
             || { echo "::error::Der neue Schlüssel ließ sich nicht entschlüsseln. Stimmt ANDROID_KEYSTORE_PASSWORD noch?"; exit 1; }
-          tools/schluesselwechsel.sh signieren "$RUNNER_TEMP/ladebuch.jks" "$D" android/app/build/outputs/apk/release/app-release.apk
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/zipalign" -f -P 16 4 roh.apk Ladebuch.apk
+          tools/schluesselwechsel.sh signieren "$RUNNER_TEMP/ladebuch.jks" "$D" Ladebuch.apk
+          "$BT/apksigner" verify --min-sdk-version 29 --print-certs Ladebuch.apk | grep -q 7a7b0d592e7f15b749ec468305eaf6e6b83f01138c124275607ee025c64cf6ab \
+            || { echo "::error title=Falscher Schlüssel::Das Zertifikat ist nicht das aus der README."; exit 1; }
 
       - name: Schlüssel vom Runner löschen
         if: always()
         run: rm -rf "$RUNNER_TEMP/ladebuch.jks" "$RUNNER_TEMP/neu"
 
-      - name: Fehlerausschnitt anzeigen
-        if: failure()
-        working-directory: android
-        run: |
-          [ -f build.log ] || exit 0
-          grep -v '^\s*at ' build.log | tail -n 80 | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}' > tail.txt
-          echo "::error title=Gradle-Log::$(cat tail.txt)"
-
       - name: Prüfsumme
-        if: steps.key.outputs.ok == 'true'
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk Ladebuch.apk
           sha256sum Ladebuch.apk > Ladebuch.apk.sha256
 
       - name: Herkunftsnachweis
-        if: steps.key.outputs.ok == 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: Ladebuch.apk
 
       - name: Release veröffentlichen
-        if: steps.key.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
