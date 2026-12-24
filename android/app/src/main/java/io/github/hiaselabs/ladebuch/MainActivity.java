@@ -250,7 +250,10 @@ public class MainActivity extends Activity {
                 String text = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                 if (code == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                     Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
-                    if (confirm != null) {
+                    if (confirm == null) {
+                        updating = false;
+                        status("error", "Android hat keinen Installationsdialog geliefert.");
+                    } else {
                         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                         try {
                             startActivity(confirm);
@@ -294,7 +297,7 @@ public class MainActivity extends Activity {
 
     private void runUpdate(String url) {
         if (updating) { status("error", "Ein Update läuft schon."); return; }
-        if (url == null || !url.startsWith("https://github.com/Hiaselabs/ladebuch/releases/")) {
+        if (url == null || url.contains("..") || !url.startsWith("https://github.com/Hiaselabs/ladebuch/releases/download/")) {
             status("error", "Ungültige Update-Adresse.");
             return;
         }
@@ -322,13 +325,16 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 updating = false;
                 status("error", e.getMessage() != null ? e.getMessage() : e.toString());
+            } finally {
+                apk.delete();
             }
         }, "update").start();
     }
 
     private void download(String url, File target) throws Exception {
         HttpURLConnection c = null;
-        for (int hop = 0; hop < 6; hop++) { // GitHub leitet auf einen Download-Server um
+        for (int hop = 0; ; hop++) { // GitHub leitet auf einen Download-Server um
+            if (hop > 5) throw new Exception("Download zu oft umgeleitet.");
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(15000);

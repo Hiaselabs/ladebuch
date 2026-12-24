@@ -36,13 +36,16 @@ Updates klappen nur, wenn jede APK mit demselben Schlüssel signiert ist. Der Sc
 
 Fehlt eines davon, baut der Workflow keine APK.
 
-### Schlüsselwechsel (vorbereitet, noch nicht ausgeführt)
+### Schlüsselwechsel (seit 24.12.2026)
 
-Die Datei `android/ladebuch.jks` lag bis zum 24.12.2026 im Repo und steht weiter in der Git-Historie. Sie ist mit einem Passwort geschützt, aber alle Versionen bis 1.0.8 sind mit diesem Schlüssel signiert. Wer das Passwort errät, könnte gefälschte Updates signieren. Deshalb ist die Ablösung vorbereitet:
+Die Datei `android/ladebuch.jks` lag bis zum 24.12.2026 im Repo und steht weiter in der Git-Historie. Sie ist mit einem Passwort geschützt, aber alle Versionen bis 1.0.9 sind mit diesem Schlüssel signiert. Wer das Passwort errät, könnte gefälschte Updates signieren. Deshalb gibt es seit dem 24.12.2026 einen neuen Schlüssel: Er liegt verschlüsselt im Zweig `android-signing`, das Passwort nur im Secret `ANDROID_KEYSTORE_PASSWORD`.
 
-1. Secret `ANDROID_KEYSTORE_PASSWORD` anlegen (mindestens 24 zufällige Zeichen, auch im Passwortmanager speichern).
-2. Unter Actions „Schlüsselwechsel“ mit der Eingabe `WECHSELN` starten.
-3. Danach „Android-App bauen“ starten. Die neue Version lässt sich über die alte installieren, die Einträge bleiben erhalten. Android nimmt danach keine Updates mehr an, die nur mit dem alten Schlüssel signiert sind.
+Alle Versionen ab 1.0.10 tragen den neuen Schlüssel und einen Nachweis, dass der alte ihn abgelöst hat. Sie lassen sich über die alte Version installieren, die Einträge bleiben erhalten. **Erst wenn eine dieser Versionen installiert ist, ist das Handy geschützt:** Android nimmt danach keine Updates mehr an, die nur mit dem alten Schlüssel signiert sind.
+
+Fingerabdruck des Zertifikats (SHA-256, prüfen mit `apksigner verify --print-certs Ladebuch.apk`, nicht zu verwechseln mit der Prüfsumme der Datei in `Ladebuch.apk.sha256`):
+
+- neu, ab 1.0.10: `7a7b0d592e7f15b749ec468305eaf6e6b83f01138c124275607ee025c64cf6ab`
+- alt, bis 1.0.9: `f9acada66987711c66ad7c46952eca303abc59d4e91fb68b38e6d1458c2a79d0`
 
 `KEYSTORE_B64` und `KEYSTORE_PASSWORD` müssen bleiben, sie werden für den Nachweis des Wechsels weiter gebraucht.
 

@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 concurrency:
   group: apk
@@ -21,7 +23,7 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Java 17
         run: echo "JAVA_HOME=${JAVA_HOME_17_X64:-$JAVA_HOME}" >> "$GITHUB_ENV"
@@ -33,9 +35,8 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::warning title=Secret fehlt::KEYSTORE_B64 oder KEYSTORE_PASSWORD ist nicht hinterlegt, deshalb wird keine APK gebaut."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "::error title=Secret fehlt::KEYSTORE_B64 oder KEYSTORE_PASSWORD ist nicht hinterlegt, deshalb wird keine APK gebaut."
+            exit 1
           fi
           KS="$RUNNER_TEMP/ladebuch.jks"
           printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$KS" \
@@ -56,8 +57,8 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon --console=plain assembleRelease 2>&1 | tee build.log
 
-      # Gibt es den Zweig android-signing, wurde der Schlüssel gewechselt (siehe schluesselwechsel.yml).
-      # Dann wird die APK mit dem neuen Schlüssel und dem Nachweis des Wechsels neu signiert. Klappt das nicht,
+      # Der Schlüssel wurde am 24.12.2026 gewechselt (siehe schluesselwechsel.yml, Zweig android-signing).
+      # Deshalb wird die APK mit dem neuen Schlüssel und dem Nachweis des Wechsels neu signiert. Klappt das nicht,
       # bricht der Lauf ab, damit nie wieder eine Version nur mit dem alten Schlüssel erscheint.
       - name: Mit dem neuen Schlüssel signieren
         if: steps.key.outputs.ok == 'true'
@@ -67,7 +68,7 @@ jobs:
         run: |
           set -euo pipefail
           REF=$(git ls-remote origin refs/heads/android-signing)
-          if [ -z "$REF" ]; then echo "Noch kein Schlüsselwechsel, es bleibt beim bisherigen Schlüssel."; exit 0; fi
+          [ -n "$REF" ] || { echo "::error title=Schlüssel::Der Zweig android-signing fehlt. Ohne ihn gäbe es nur den alten Schlüssel aus der öffentlichen Historie, deshalb wird nichts veröffentlicht."; exit 1; }
           [ -n "$NEU_PASS" ] || { echo "::error title=Secret fehlt::ANDROID_KEYSTORE_PASSWORD ist nicht hinterlegt."; exit 1; }
           D="$RUNNER_TEMP/neu"; mkdir -p "$D"
           git fetch -q --depth=1 origin android-signing
@@ -89,14 +90,25 @@ jobs:
           grep -v '^\s*at ' build.log | tail -n 80 | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}' > tail.txt
           echo "::error title=Gradle-Log::$(cat tail.txt)"
 
+      - name: Prüfsumme
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Ladebuch.apk
+          sha256sum Ladebuch.apk > Ladebuch.apk.sha256
+
+      - name: Herkunftsnachweis
+        if: steps.key.outputs.ok == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: Ladebuch.apk
+
       - name: Release veröffentlichen
         if: steps.key.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           V="1.0.${{ github.run_number }}"
-          cp android/app/build/outputs/apk/release/app-release.apk Ladebuch.apk
-          gh release create "v$V" Ladebuch.apk \
+          gh release create "v$V" Ladebuch.apk Ladebuch.apk.sha256 \
             --title "Ladebuch $V" \
             --notes "Automatisch gebaut aus ${GITHUB_SHA::7}. Einfach über die installierte App drüberinstallieren, die Einträge bleiben erhalten." \
             --latest

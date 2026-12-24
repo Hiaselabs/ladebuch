@@ -22,7 +22,7 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: App bauen
         working-directory: android
         run: |
@@ -55,7 +55,7 @@ jobs:
         run: |
           [ "$OK" = WECHSELN ] || { echo "::error::Nicht bestätigt, es wurde nichts geändert."; exit 1; }
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Nur auf main starten."; exit 1; }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Neuen Schlüssel erzeugen, prüfen und verschlüsselt ablegen
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
