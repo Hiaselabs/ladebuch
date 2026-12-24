@@ -35,3 +35,17 @@ Updates klappen nur, wenn jede APK mit demselben Schlüssel signiert ist. Der Sc
 - `KEYSTORE_PASSWORD`: das Passwort dazu
 
 Fehlt eines davon, baut der Workflow keine APK.
+
+### Schlüsselwechsel (vorbereitet, noch nicht ausgeführt)
+
+Die Datei `android/ladebuch.jks` lag bis zum 24.12.2026 im Repo und steht weiter in der Git-Historie. Sie ist mit einem Passwort geschützt, aber alle Versionen bis 1.0.8 sind mit diesem Schlüssel signiert. Wer das Passwort errät, könnte gefälschte Updates signieren. Deshalb ist die Ablösung vorbereitet:
+
+1. Secret `ANDROID_KEYSTORE_PASSWORD` anlegen (mindestens 24 zufällige Zeichen, auch im Passwortmanager speichern).
+2. Unter Actions „Schlüsselwechsel“ mit der Eingabe `WECHSELN` starten.
+3. Danach „Android-App bauen“ starten. Die neue Version lässt sich über die alte installieren, die Einträge bleiben erhalten. Android nimmt danach keine Updates mehr an, die nur mit dem alten Schlüssel signiert sind.
+
+`KEYSTORE_B64` und `KEYSTORE_PASSWORD` müssen bleiben, sie werden für den Nachweis des Wechsels weiter gebraucht.
+
+## Lizenz
+
+Der Code steht unter der [MIT-Lizenz](LICENSE). Die Schriften Red Hat Display und Red Hat Text stehen unter der SIL Open Font License (`docs/fonts/`).

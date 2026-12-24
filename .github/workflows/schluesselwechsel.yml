@@ -1,0 +1,88 @@
+name: Schlüsselwechsel
+# Bei Pull Requests: Probe mit Wegwerfschlüsseln, ganz ohne Secrets.
+# Von Hand gestartet (Eingabe WECHSELN): erzeugt den echten neuen Schlüssel. Er landet verschlüsselt im Zweig
+# "android-signing", das Passwort steht nur im Secret ANDROID_KEYSTORE_PASSWORD. Ab dann signiert android.yml damit.
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      bestaetigung:
+        description: 'Zum Bestätigen WECHSELN eintippen (nicht umkehrbar, sobald die neue Version installiert ist)'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: App bauen
+        working-directory: android
+        run: |
+          export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          chmod +x gradlew && ./gradlew --no-daemon --console=plain assembleRelease
+      - name: Schlüsselwechsel mit Wegwerfschlüsseln durchspielen
+        env:
+          ALT_PASS: wegwerf-alt-nur-probe
+          NEU_PASS: wegwerf-neu-nur-fuer-die-probe
+        run: |
+          D="$RUNNER_TEMP/probe"; mkdir -p "$D"
+          keytool -genkeypair -keystore "$D/alt.jks" -alias ladebuch -storepass:env ALT_PASS -keypass:env ALT_PASS \
+            -keyalg RSA -keysize 2048 -validity 10 -dname CN=Probe
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk "$D/app-roh.apk"
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/zipalign" -p 4 "$D/app-roh.apk" "$D/app.apk"
+          tools/schluesselwechsel.sh neu "$D/alt.jks" "$D/neu"
+          tools/schluesselwechsel.sh signieren "$D/alt.jks" "$D/neu" "$D/app.apk"
+
+  wechsel:
+    if: github.event_name == 'workflow_dispatch'
+    needs: probe
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Bestätigung prüfen
+        env:
+          OK: ${{ inputs.bestaetigung }}
+        run: |
+          [ "$OK" = WECHSELN ] || { echo "::error::Nicht bestätigt, es wurde nichts geändert."; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Nur auf main starten."; exit 1; }
+      - uses: actions/checkout@v4
+      - name: Neuen Schlüssel erzeugen, prüfen und verschlüsselt ablegen
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          ALT_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          NEU_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for v in KEYSTORE_B64 ALT_PASS NEU_PASS; do
+            [ -n "${!v}" ] || { echo "::error title=Secret fehlt::Es fehlt KEYSTORE_B64, KEYSTORE_PASSWORD oder ANDROID_KEYSTORE_PASSWORD."; exit 1; }
+          done
+          if [ -n "$(git ls-remote origin refs/heads/android-signing)" ]; then
+            echo "::error::Der Zweig android-signing existiert schon, der Schlüssel wurde bereits gewechselt."; exit 1
+          fi
+          D="$RUNNER_TEMP/wechsel"; mkdir -p "$D"; trap 'rm -rf "$D"' EXIT
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$D/alt.jks"
+          tools/schluesselwechsel.sh neu "$D/alt.jks" "$D/neu"
+          # Erst an der aktuell veröffentlichten App ausprobieren, dann ablegen
+          gh release download --pattern Ladebuch.apk --dir "$D"
+          tools/schluesselwechsel.sh signieren "$D/alt.jks" "$D/neu" "$D/Ladebuch.apk"
+          W="$D/zweig"; git init -q "$W"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 1000000 -salt -in "$D/neu/neu.p12" -out "$W/release.p12.enc" -pass env:NEU_PASS
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 1000000 -in "$W/release.p12.enc" -pass env:NEU_PASS | cmp - "$D/neu/neu.p12"
+          cp "$D/neu/lineage" "$W/lineage"
+          printf '%s\n' "Verschlüsselter Signaturschlüssel der Ladebuch-App (AES-256, Passwort nur im Repository-Secret ANDROID_KEYSTORE_PASSWORD)" \
+            "und Nachweis des Schlüsselwechsels (lineage)." "Nicht löschen: Ohne beides gibt es keine Updates mehr für die installierte App." > "$W/README.md"
+          git -C "$W" add -A
+          git -C "$W" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Neuer Signaturschlüssel (verschlüsselt) und Nachweis"
+          git -C "$W" push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/android-signing
+          echo "Fertig. Der nächste Lauf von „Android-App bauen“ signiert mit dem neuen Schlüssel." >> "$GITHUB_STEP_SUMMARY"

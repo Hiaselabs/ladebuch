@@ -56,9 +56,30 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon --console=plain assembleRelease 2>&1 | tee build.log
 
+      # Gibt es den Zweig android-signing, wurde der Schlüssel gewechselt (siehe schluesselwechsel.yml).
+      # Dann wird die APK mit dem neuen Schlüssel und dem Nachweis des Wechsels neu signiert. Klappt das nicht,
+      # bricht der Lauf ab, damit nie wieder eine Version nur mit dem alten Schlüssel erscheint.
+      - name: Mit dem neuen Schlüssel signieren
+        if: steps.key.outputs.ok == 'true'
+        env:
+          ALT_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          NEU_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          REF=$(git ls-remote origin refs/heads/android-signing)
+          if [ -z "$REF" ]; then echo "Noch kein Schlüsselwechsel, es bleibt beim bisherigen Schlüssel."; exit 0; fi
+          [ -n "$NEU_PASS" ] || { echo "::error title=Secret fehlt::ANDROID_KEYSTORE_PASSWORD ist nicht hinterlegt."; exit 1; }
+          D="$RUNNER_TEMP/neu"; mkdir -p "$D"
+          git fetch -q --depth=1 origin android-signing
+          git show FETCH_HEAD:release.p12.enc > "$D/release.p12.enc"
+          git show FETCH_HEAD:lineage > "$D/lineage"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 1000000 -in "$D/release.p12.enc" -out "$D/neu.p12" -pass env:NEU_PASS \
+            || { echo "::error::Der neue Schlüssel ließ sich nicht entschlüsseln. Stimmt ANDROID_KEYSTORE_PASSWORD noch?"; exit 1; }
+          tools/schluesselwechsel.sh signieren "$RUNNER_TEMP/ladebuch.jks" "$D" android/app/build/outputs/apk/release/app-release.apk
+
       - name: Schlüssel vom Runner löschen
         if: always()
-        run: rm -f "$RUNNER_TEMP/ladebuch.jks"
+        run: rm -rf "$RUNNER_TEMP/ladebuch.jks" "$RUNNER_TEMP/neu"
 
       - name: Fehlerausschnitt anzeigen
         if: failure()
