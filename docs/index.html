@@ -122,7 +122,7 @@ main.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-botto
  <div id="notes">
   <p class="note" id="demoNote" hidden><span><b>Beispieldaten</b> – erfunden, nichts davon wird gespeichert.</span><button class="btn" id="demoOff" type="button">Beispiel beenden</button></p>
   <p class="note" id="sysNote" hidden></p>
-  <p class="note" id="updNote" hidden><span id="updTxt" aria-live="polite"></span><button class="btn pri" type="button" id="updRun" hidden>Jetzt aktualisieren</button><a class="btn" id="updGo" href="https://github.com/Hiaselabs/ladebuch/releases/latest">Im Browser laden</a></p>
+  <p class="note" id="updNote" hidden><span id="updTxt" aria-live="polite"></span><button class="btn pri" type="button" id="updSave" hidden>Backup speichern</button><button class="btn pri" type="button" id="updRun" hidden>Jetzt aktualisieren</button><a class="btn" id="updGo" href="https://github.com/Hiaselabs/ladebuch/releases/latest">Im Browser laden</a></p>
   <p class="note" id="migNote" hidden><span id="migTxt"></span><button class="btn pri" id="migGo" type="button">Übernehmen</button><button class="btn" id="migNo" type="button">Nein</button></p>
  </div>
 
@@ -1112,12 +1112,15 @@ async function checkUpdate() {
   const a = (j.assets || []).find(x => x.name === 'Ladebuch.apk');
   if (/^[\d.]+$/.test(tag) && newer(tag, v)) {
    updUrl = a ? a.browser_download_url : '';
-   $('updTxt').textContent = `Version ${tag} ist da (du hast ${v}).`;
-   $('updRun').hidden = !(updUrl && APP.canSelfUpdate);
+   let warn = ''; try { warn = APP.updateWarning(String(j.body || ''), tag) || ''; } catch (e) {}
+   $('updTxt').textContent = warn || `Version ${tag} ist da (du hast ${v}). Deine Einträge bleiben erhalten.`;
+   $('updSave').hidden = !warn;
+   $('updRun').hidden = !!warn || !(updUrl && APP.canSelfUpdate);
    $('updNote').hidden = false;
   }
  } catch (e) {}
 }
+$('updSave').onclick = () => $('jsonBtn').click();
 $('updRun').onclick = () => {
  $('updRun').disabled = true;
  $('updTxt').textContent = 'Starte Update …';

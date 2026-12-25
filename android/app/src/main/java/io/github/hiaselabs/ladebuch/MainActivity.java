@@ -45,11 +45,14 @@ import java.io.StringWriter;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Zeigt das Ladebuch (assets/index.html) in einer WebView.
@@ -381,8 +384,42 @@ public class MainActivity extends Activity {
             throw new Exception("Du hast schon die neueste Version (" + alt.versionName + ").");
         }
         if (!sameKey(neu, alt)) {
-            throw new Exception("Das Update ist mit einem anderen Schlüssel signiert als deine installierte App. "
-                    + "Lösung: „Backup speichern“, App deinstallieren, neue Version installieren, Backup einlesen.");
+            throw new Exception(conflict(neu.versionName));
+        }
+    }
+
+    // ---------------------------------------------------------------- Passt das Update über die installierte App?
+
+    private static final Pattern SCHLUESSEL = Pattern.compile("Schlüssel \\(SHA-256\\):([^\\n]*[0-9a-f]{64}[^\\n]*)");
+
+    /**
+     * Im Release-Text stehen die Schlüssel, über deren Apps sich das Update installieren lässt.
+     * Ohne diese Angabe gilt es erst einmal als passend, die Prüfung nach dem Download entscheidet dann.
+     */
+    static boolean fits(String notes, String mine) {
+        Matcher m = SCHLUESSEL.matcher(notes == null ? "" : notes);
+        return mine.isEmpty() || !m.find() || m.group(1).contains(mine);
+    }
+
+    /** "" oder die Warnung, dass erst gesichert und neu installiert werden muss. */
+    private String updateWarning(String notes, String version) {
+        return fits(notes, fingerprint()) ? "" : conflict(version);
+    }
+
+    private static String conflict(String version) {
+        return "Achtung, erst sichern: Version " + version + " hat einen neuen Schlüssel und lässt sich nicht einfach darüber installieren. " + "So geht es: „Backup speichern“ antippen, App deinstallieren, neue Version im Browser laden und installieren, Backup einlesen.";
+    }
+
+    @SuppressWarnings("deprecation")
+    private String fingerprint() {
+        try {
+            int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+            byte[] cert = certs(getPackageManager().getPackageInfo(getPackageName(), flags));
+            StringBuilder s = new StringBuilder();
+            for (byte b : MessageDigest.getInstance("SHA-256").digest(cert)) s.append(String.format("%02x", b));
+            return s.toString();
+        } catch (Exception e) {
+            return "";
         }
     }
 
@@ -470,6 +507,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean canSelfUpdate() {
             return true;
+        }
+
+        /** Warnung, falls sich die Version nicht über die installierte App installieren lässt, sonst "". */
+        @JavascriptInterface
+        public String updateWarning(String notes, String version) {
+            return MainActivity.this.updateWarning(notes, version);
         }
 
         @JavascriptInterface

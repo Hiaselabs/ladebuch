@@ -121,8 +121,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          NL=$'\n'
           V="1.0.${{ github.run_number }}"
           gh release create "v$V" Ladebuch.apk Ladebuch.apk.sha256 \
             --title "Ladebuch $V" \
-            --notes "Automatisch gebaut aus ${GITHUB_SHA::7}. Einfach über die installierte App drüberinstallieren, die Einträge bleiben erhalten." \
+            --notes "Automatisch gebaut aus ${GITHUB_SHA::7}. Einfach über die installierte App drüberinstallieren, die Einträge bleiben erhalten.${NL}${NL}Passt über installierte Apps mit Schlüssel (SHA-256): 7a7b0d592e7f15b749ec468305eaf6e6b83f01138c124275607ee025c64cf6ab, f9acada66987711c66ad7c46952eca303abc59d4e91fb68b38e6d1458c2a79d0" \
             --latest
