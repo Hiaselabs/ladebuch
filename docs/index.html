@@ -247,6 +247,12 @@ tr.tot td{font-weight:700}
    <pre id="logOut" style="white-space:pre-wrap;font-size:13px;max-height:320px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px"></pre>
    <div class="row"><button class="btn" type="button" id="logCopy">Kopieren</button><button class="btn" type="button" id="logClear">Leeren</button></div>
   </details>
+  <details id="dsBox"><summary>Datenschutz</summary>
+   <p class="muted">Deine Ladungen, Preise und Notizen bleiben auf diesem Gerät, im Speicher des Browsers oder der App. Es gibt kein Konto, keine Werbung und keine Statistik.</p>
+   <p class="muted web">Ausnahme: Öffnest du das Ladebuch innerhalb von Claude, liegen die Einträge in deinem Claude-Konto, und gewählte Screenshots liest Claude aus.</p>
+   <p class="muted web">Die Seite liegt bei GitHub Pages. GitHub sieht beim Aufruf wie jeder Webserver deine IP-Adresse (<a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzhinweise von GitHub</a>).</p>
+   <p class="muted app">Beim Start fragt die App bei GitHub nach einer neuen Version. Dabei sieht GitHub deine IP-Adresse, sonst wird nichts übertragen.</p>
+  </details>
   <p class="muted app" id="verRow"><span id="appVer"></span> · <a href="https://github.com/Hiaselabs/ladebuch/releases/latest">Neueste Version auf GitHub</a></p>
  </div>
 </section>
@@ -1115,7 +1121,7 @@ async function checkUpdate() {
    let warn = ''; try { warn = APP.updateWarning(String(j.body || ''), tag) || ''; } catch (e) {}
    $('updTxt').textContent = warn || `Version ${tag} ist da (du hast ${v}). Deine Einträge bleiben erhalten.`;
    $('updSave').hidden = !warn;
-   $('updRun').hidden = !!warn || !(updUrl && APP.canSelfUpdate);
+   $('updRun').hidden = !(updUrl && APP.canSelfUpdate);
    $('updNote').hidden = false;
   }
  } catch (e) {}
@@ -1129,7 +1135,7 @@ $('updRun').onclick = () => {
 window.ladebuchUpdate = (state, msg) => {
  $('updNote').hidden = false;
  $('updTxt').textContent = msg;
- if (state === 'error') { logErr('Update: ' + msg); $('updRun').disabled = false; $('updRun').textContent = 'Nochmal versuchen'; }
+ if (state === 'error') { logErr('Update: ' + msg); if (/anderen Schlüssel/.test(msg)) $('updSave').hidden = false; $('updRun').disabled = false; $('updRun').textContent = 'Nochmal versuchen'; }
  if (state === 'permission') { $('updRun').disabled = false; }
  if (state === 'done') { $('updRun').hidden = true; }
 };

@@ -18,3 +18,13 @@ android/tail.txt
 # Eigene Ladedaten gehören nicht ins Repo
 *.csv
 ladebuch-backup-*.json
+
+# Schlüssel und Passwörter nie einchecken
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+local.properties
+keystore.properties
