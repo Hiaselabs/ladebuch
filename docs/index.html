@@ -105,7 +105,7 @@ button{cursor:pointer}
    <p class="lbl">Wo? Antippen speichert sofort.</p>
    <div class="cats" id="cats"></div>
    <button class="ghost" id="impBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm2 0v9.6l3.3-3.3a1 1 0 0 1 1.4 0l3.3 3.3 1.8-1.8a1 1 0 0 1 1.4 0l.8.8V5zm9.5 4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg><span id="impLbl">Aus Screenshot oder Text übernehmen</span></button>
-   <p class="hint" id="impHint">Screenshot der Monatsliste deiner Lade-App rein, Ort pro Tag antippen, fertig.</p>
+   <p class="hint" id="impHint">Screenshot aus deiner Lade-App wählen, Ort pro Tag antippen, fertig. Schon Erfasstes wird erkannt.</p>
   </section>
  </div>
 </header>
@@ -235,7 +235,7 @@ tr.tot td{font-weight:700}
      <button class="btn" type="button" id="pasteBtn">Text einfügen</button>
     </div>
    </div>
-   <div>
+   <div id="trySec" hidden>
     <h3>Ausprobieren</h3>
     <p class="muted">Rund fünf Monate erfundene Ladungen, um Auswertung und Bedienung zu testen. Deine echten Daten bleiben unberührt.</p>
     <button class="btn pri" type="button" data-demo id="demoBtn">Beispieldaten ansehen</button>
@@ -249,7 +249,8 @@ tr.tot td{font-weight:700}
   </details>
   <details id="dsBox"><summary>Datenschutz</summary>
    <p class="muted">Deine Ladungen, Preise und Notizen bleiben auf diesem Gerät, im Speicher des Browsers oder der App. Es gibt kein Konto, keine Werbung und keine Statistik.</p>
-   <p class="muted web">Ausnahme: Öffnest du das Ladebuch innerhalb von Claude, liegen die Einträge in deinem Claude-Konto, und gewählte Screenshots liest Claude aus.</p>
+   <p class="muted">Screenshots werden nur auf diesem Gerät gelesen und nicht gespeichert. Die Texterkennung (<a href="https://github.com/naptha/tesseract.js">Tesseract</a>, Apache-Lizenz 2.0) ist fest eingebaut.</p>
+   <p class="muted web">Ausnahme: Öffnest du das Ladebuch innerhalb von Claude, liegen die Einträge in deinem Claude-Konto. Screenshots gehen nur an Claude, wenn du „Nochmal mit Claude lesen“ antippst.</p>
    <p class="muted web">Die Seite liegt bei GitHub Pages. GitHub sieht beim Aufruf wie jeder Webserver deine IP-Adresse (<a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzhinweise von GitHub</a>).</p>
    <p class="muted app">Beim Start fragt die App bei GitHub nach einer neuen Version. Dabei sieht GitHub deine IP-Adresse, sonst wird nichts übertragen.</p>
   </details>
@@ -282,6 +283,10 @@ tr.tot td{font-weight:700}
 .ir .ok{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
 .ir .ok button{border:0;background:none;color:var(--ink2);text-decoration:underline;min-height:44px}
 .ir.dup .w{opacity:.6}
+.ir .w input{width:4.6em;font:700 19px "Red Hat Display",sans-serif;color:inherit;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:6px 8px;min-height:40px}
+.ir .pvb{grid-column:1/-1}
+.ir .pvb img{display:block;max-width:100%;max-height:80px;border-radius:8px;border:1px solid var(--line)}
+.ir small.warn{color:light-dark(#a35200,#ffb35c);font-weight:600}
 .blk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .thumbs img{height:84px;border-radius:8px;border:1px solid var(--line)}
@@ -308,11 +313,10 @@ tr.tot td{font-weight:700}
  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="impT">
   <div class="sh"><h2 id="impT">Ladungen übernehmen</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
   <div id="shotBox">
-   <p class="muted">Screenshot der Liste aus deiner Lade-App wählen. Claude liest Datum und kWh, du tippst danach nur den Ort an. Schon erfasste Tage werden erkannt.</p>
-   <div class="row"><label class="btn" for="shot">Screenshot wählen</label><input class="vh" type="file" id="shot" accept="image/png,image/jpeg,image/webp" multiple><button class="btn pri" type="button" id="shotGo" disabled>Einlesen</button><button class="btn" type="button" id="shotStop" hidden>Stopp</button></div>
+   <p class="muted">Screenshots der Liste aus deiner Lade-App wählen, auch mehrere auf einmal. Datum und kWh werden direkt auf diesem Gerät gelesen, ohne Internet. Schon erfasste Ladungen werden erkannt.</p>
+   <div class="row"><label class="btn pri" for="shot">Screenshots wählen</label><input class="vh" type="file" id="shot" accept="image/png,image/jpeg,image/webp" multiple><button class="btn" type="button" id="shotStop" hidden>Stopp</button><button class="btn" type="button" id="shotDemo" hidden>Beispiel-Screenshot nehmen</button><button class="btn" type="button" id="shotAi" hidden>Nochmal mit Claude lesen</button></div>
    <div class="thumbs" id="thumbs"></div>
   </div>
-  <p class="muted" id="shotNo" hidden>Screenshot-Erkennung klappt nur im Ladebuch in Claude. „Text einfügen“ geht überall: Text aus Google Lens, eine Import-Liste oder ein kopiertes Backup.</p>
   <details id="txtBox"><summary>Text einfügen</summary>
    <label class="fl" for="txt"><span class="vh">Text mit Datum und kWh</span><textarea id="txt" rows="5" placeholder="17.12.2026  19 kWh&#10;16.12.2026  39 kWh&#10;oder eine Liste mit Kopfzeile Datum;kWh;Ort"></textarea></label>
    <button class="btn" type="button" id="txtGo">Erkennen</button>
@@ -339,6 +343,7 @@ const ICON = {
 const ic = k => `<span class="ic" style="--c:${CAT[k].c}">${ICON[k]}</span>`;
 
 const nf0 = new Intl.NumberFormat('de-DE', {maximumFractionDigits:0});
+const nf2 = new Intl.NumberFormat('de-DE', {maximumFractionDigits:2});
 const nf1 = new Intl.NumberFormat('de-DE', {maximumFractionDigits:1});
 const eur = new Intl.NumberFormat('de-DE', {style:'currency', currency:'EUR'});
 const fk = v => nf1.format(Math.round(v * 10) / 10);
@@ -820,9 +825,9 @@ for (const ov of document.querySelectorAll('.ov')) {
 addEventListener('keydown', ev => { if (ev.key === 'Escape') for (const ov of document.querySelectorAll('.ov:not([hidden])')) closeOv(ov.id); });
 
 /* ---------- Import ---------- */
-let sample = null, imgMax = 1, ctl = null;
-async function initSample() {
- if (!(window.claude && typeof window.claude.use === 'function')) { impUI(); return; }
+let sample = null, imgMax = 1, ctl = null, shots = [], reading = false;
+async function initSample() { // nur im Ladebuch in Claude: zweiter Versuch mit Claude, wenn die Erkennung auf dem Gerät nicht reicht
+ if (!(window.claude && typeof window.claude.use === 'function')) return;
  try {
   sample = await claude.use('sample');
   if (sample) { const l = await sample.limits().catch(() => null); if (l && l.images) imgMax = l.images.maxCount || 1; else sample = null; }
@@ -830,19 +835,52 @@ async function initSample() {
  impUI();
 }
 function impUI() {
- $('impLbl').textContent = sample ? 'Aus Screenshot oder Text übernehmen' : 'Aus Text übernehmen';
- $('impHint').textContent = sample ? 'Screenshot der Monatsliste deiner Lade-App rein, Ort pro Tag antippen, fertig.' : 'Text mit Datum und kWh einfügen, Ort antippen, fertig.';
- $('shotBox').hidden = !sample; $('shotNo').hidden = !!sample; if (!sample) $('txtBox').open = true; }
-$('impBtn').onclick = () => { if (!ready()) return; impUI(); openOv('imp'); };
+ $('shotStop').hidden = !reading;
+ $('shotDemo').hidden = reading || !S.demo;
+ $('shotAi').hidden = reading || !sample || !shots.length;
+}
+$('impBtn').onclick = () => { if (!ready()) return; if (!reading) resetImp(); impUI(); openOv('imp'); };
+function resetImp() { S.imp = []; setShots([]); $('impRows').innerHTML = ''; $('impBulk').hidden = true; $('impMsg').textContent = ''; }
 const msg = (t, busy) => { $('impMsg').innerHTML = (busy ? '<span class="spin"></span>' : '') + esc(t); };
 let shotUrls = [];
-$('shot').onchange = () => {
- const files = [...$('shot').files].slice(0, imgMax);
+function setShots(files) {
+ shots = files;
  for (const u of shotUrls) URL.revokeObjectURL(u);
  shotUrls = files.map(f => URL.createObjectURL(f));
  $('thumbs').innerHTML = shotUrls.map(u => `<img src="${u}" alt="Gewählter Screenshot">`).join('');
- $('shotGo').disabled = !files.length;
- if ($('shot').files.length > imgMax) msg(`Es werden die ersten ${imgMax} Bilder gelesen.`);
+}
+$('shot').onchange = () => {
+ const files = [...$('shot').files]; $('shot').value = ''; // derselbe Screenshot soll sich nochmal wählen lassen
+ if (files.length && !reading) { setShots(files); readShots(); }
+};
+let ocr = null;
+const loadOcr = () => ocr || (ocr = new Promise((ok, no) => {
+ const el = document.createElement('script'); el.src = 'ocr/ocr.js';
+ el.onload = () => ok(window.LadeOcr); el.onerror = () => { ocr = null; el.remove(); no(new Error('ocr.js fehlt')); };
+ document.head.append(el);
+}));
+async function readShots() {
+ reading = true; ctl = new AbortController(); S.imp = []; renderImp(); impUI();
+ const n = shots.length, say = (i, p) => msg(`Liest ${n > 1 ? `Screenshot ${i + 1} von ${n}` : 'den Screenshot'} auf diesem Gerät … ${Math.round(p * 100)} %`, true);
+ say(0, 0);
+ try {
+  const o = await loadOcr(), r = await o.read(shots, {onStep:say, signal:ctl.signal});
+  showRows(r.rows, r.missing);
+ } catch (e) {
+  if (e && e.code === 'cancelled') msg('Abgebrochen.');
+  else { logErr('Screenshot: ' + (e && e.message || e)); msg('Der Screenshot ließ sich nicht lesen. Einen anderen probieren (PNG oder JPG) oder „Text einfügen“ nutzen.'); }
+ } finally { reading = false; impUI(); }
+}
+/* Beispiel-Screenshot passend zu den Beispieldaten: ein paar Ladungen schon erfasst, zwei neu */
+$('shotDemo').onclick = async () => {
+ const have = sorted().slice(0, 4).map(e => ({date:e.date, kwh:e.kwh})), days = new Set([...cur().entries.values()].map(e => e.date)), neu = [];
+ for (let d = new Date(), i = 0; neu.length < 2 && i < 60; i++, d.setDate(d.getDate() - 1)) if (!days.has(iso(d))) neu.push({date:iso(d), kwh:[21.4, 8.7][neu.length]});
+ const list = [...have, ...neu].sort((a, b) => b.date.localeCompare(a.date));
+ const c = document.createElement('canvas'), W = 1080, H = 176; c.width = W; c.height = 330 + list.length * H + 40;
+ const g = c.getContext('2d'); g.fillStyle = '#f2f4f8'; g.fillRect(0, 0, W, c.height); g.fillStyle = '#0a7d5c'; g.fillRect(0, 0, W, 290);
+ g.fillStyle = '#fff'; g.font = '600 44px sans-serif'; g.fillText('Meine Lade-App (Beispiel)', 60, 110); g.font = '700 74px sans-serif'; g.fillText(`${fk(list.reduce((s, r) => s + r.kwh, 0))} kWh gesamt`, 60, 220);
+ list.forEach((r, i) => { const y = 330 + i * H; g.fillStyle = '#fff'; g.fillRect(40, y, W - 80, H - 24); g.fillStyle = '#121826'; g.font = '44px sans-serif'; const [Y, M, D] = r.date.split('-'); g.fillText(`${D}.${M}.${Y}`, 80, y + 92); g.font = '700 48px sans-serif'; g.fillText(`${fk(r.kwh)} kWh`, 460, y + 92); g.fillStyle = '#5b6477'; g.font = '40px sans-serif'; g.fillText((r.kwh * 0.37).toFixed(2).replace('.', ',') + ' €', 810, y + 92); });
+ const b = await new Promise(r => c.toBlob(r, 'image/png')); setShots([b]); readShots();
 };
 const ERR = {
  rate_limited:'Gerade zu viele Anfragen. Bitte in ein paar Minuten nochmal.',
@@ -851,11 +889,10 @@ const ERR = {
  empty_completion:'Nichts Verwertbares erkannt. Am besten nur die Liste mit Datum und kWh zeigen.',
  refused:'Das Bild wurde nicht gelesen. Bitte nur den Ausschnitt mit der Liste nehmen.',
  session_expired:'Bitte in Claude neu anmelden und nochmal versuchen.'};
-$('shotGo').onclick = async () => {
- const files = [...$('shot').files].slice(0, imgMax); if (!files.length || !sample) return;
- ctl = new AbortController();
- $('shotGo').disabled = true; $('shotStop').hidden = false;
- msg('Liest den Screenshot … meist 10 bis 40 Sekunden.', true);
+$('shotAi').onclick = async () => {
+ const files = shots.slice(0, imgMax); if (!files.length || !sample || reading) return;
+ ctl = new AbortController(); reading = true; impUI();
+ msg(`Claude liest ${shots.length > imgMax ? `die ersten ${imgMax} Screenshots` : 'mit'} … meist 10 bis 40 Sekunden.`, true);
  const y = new Date().getFullYear();
  const prompt = `Du siehst ${files.length > 1 ? files.length + ' Screenshots' : 'einen Screenshot'} einer Smartphone-App, die Ladevorgänge eines Elektroauto-Ladegeräts auflistet. Jede Listenzeile hat ein Datum (meist TT.MM.JJJJ) und eine Energiemenge in kWh, daneben oft Kosten.
 Lies jede Listenzeile aus. Ignoriere Monats-, Jahres- und Gesamtsummen im Kopfbereich sowie alle Euro-Beträge.
@@ -869,9 +906,9 @@ Regeln: datum als JJJJ-MM-TT; fehlt das Jahr, nimm ${y}. kwh als Zahl mit Punkt 
  } catch (e) {
   const c = e && e.code;
   if (c === 'cancelled') msg('Abgebrochen.');
-  else if (['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed','images_unavailable'].includes(c)) { sample = null; impUI(); msg('Screenshot-Erkennung ist hier nicht erlaubt. „Text einfügen“ geht trotzdem.'); }
+  else if (['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed','images_unavailable'].includes(c)) { sample = null; msg('Claude darf hier nicht mitlesen. „Text einfügen“ geht trotzdem.'); }
   else msg(ERR[c] || 'Hat nicht geklappt. Bitte nochmal versuchen.');
- } finally { $('shotGo').disabled = false; $('shotStop').hidden = true; }
+ } finally { reading = false; impUI(); }
 };
 $('shotStop').onclick = () => ctl && ctl.abort();
 
@@ -928,20 +965,30 @@ $('txtGo').onclick = () => {
  if (!rows.length) { msg('Keine Zeile mit Datum und kWh gefunden. Beispiel: 17.12.2026 19 kWh'); return; }
  showRows(rows);
 };
-const isDup = r => [...cur().entries.values()].some(e => e.date === r.date && Math.abs(e.kwh - r.kwh) < 0.05);
-function showRows(rows) {
+/* Schon erfasst? Gleicher Tag und gleiche kWh, auch wenn eine Seite gerundet ist (19 und 19,3). Sonst zeigen, was an dem Tag schon steht. */
+const rounded = (a, b) => (Number.isInteger(a) || Number.isInteger(b)) && Math.abs(a - b) < 1 && (Math.round(a) === Math.round(b) || Math.floor(a) === Math.floor(b));
+function check(r) {
+ const day = [...cur().entries.values()].filter(e => e.date === r.date), has = e => `${nf2.format(e.kwh)} kWh ${CAT[e.cat].n}`;
+ const same = day.find(e => Math.abs(e.kwh - r.kwh) < 0.05), near = same || day.find(e => rounded(e.kwh, r.kwh));
+ r.st = near ? 'dup' : 'open';
+ r.hint = same ? 'schon erfasst' : near ? `wohl schon erfasst (${has(near)})` : day.length ? `an dem Tag steht schon: ${day.map(has).join(', ')}` : r.kwh > 120 ? 'ungewöhnlich viel, bitte prüfen' : '';
+ return r;
+}
+function showRows(rows, missing = []) {
  const seen = new Set(), t = todayIso();
  const clean = rows.filter(r => validDate(r.date) && r.date <= t && r.kwh > 0 && r.kwh < 1000)
   .filter(r => { const k = r.date + '|' + r.kwh; if (seen.has(k)) return false; seen.add(k); return true; })
   .sort((a, b) => b.date.localeCompare(a.date));
- S.imp = clean.map(r => ({...r, kwh:Math.round(r.kwh * 100) / 100, pre:r.cat || null, st:isDup(r) ? 'dup' : 'open'}));
+ S.imp = clean.map(r => check({...r, kwh:Math.round(r.kwh * 100) / 100, pre:r.cat || null})).sort((a, b) => (a.st === 'dup') - (b.st === 'dup')); // Neues zuerst, schon Erfasstes ans Ende
  const nd = S.imp.filter(r => r.st === 'dup').length;
  const np = S.imp.filter(r => r.pre).length;
- msg(!clean.length ? 'Nichts gefunden.' : nd === clean.length ? `Alle ${nd} Ladungen sind schon erfasst.` : `${clean.length} Ladungen gefunden${nd ? `, ${nd} davon schon erfasst` : ''}. ${np ? 'Ort ist schon vorgewählt: unten alle auf einmal übernehmen oder pro Zeile antippen.' : 'Pro Zeile den Ort antippen.'}`);
+ const one = clean.length === 1, left = missing.length ? ` Nicht lesbar: ${missing.map(fdate).join(', ')}. Bitte von Hand eintragen.` : '';
+ msg((!clean.length ? (missing.length ? '' : 'Keine Ladungen mit Datum und kWh gefunden. Am besten die Liste mit den einzelnen Tagen zeigen.') : nd === clean.length ? (one ? 'Diese Ladung ist schon erfasst.' : `Alle ${nd} Ladungen sind schon erfasst.`)
+  : `${clean.length} ${one ? 'Ladung' : 'Ladungen'} gefunden${nd ? `, ${nd} davon schon erfasst` : ''}. ${np ? 'Ort ist schon vorgewählt: unten alle auf einmal übernehmen oder pro Zeile antippen.' : 'Werte kurz prüfen, dann pro Zeile den Ort antippen.'}`) + left);
  renderImp();
 }
 function renderImp() {
- $('impRows').innerHTML = S.imp.map((r, i) => `<div class="ir${r.st === 'dup' ? ' dup' : ''}"><div class="w"><b>${fk(r.kwh)} kWh</b><small>${fdateY(r.date)}${typeof r.solar === 'number' && (r.pre || 'home') === 'home' ? ` · ${r.solar} % Solar` : ''}${r.note ? ' · ' + esc(r.note) : ''}${r.st === 'dup' ? ' · schon erfasst' : ''}</small></div>`
+ $('impRows').innerHTML = S.imp.map((r, i) => `<div class="ir${r.st === 'dup' ? ' dup' : ''}">${r.img && r.st !== 'done' ? `<div class="pvb"><img src="${r.img}" alt="Ausschnitt aus dem Screenshot"></div>` : ''}<div class="w">${r.st === 'done' ? `<b>${nf2.format(r.kwh)} kWh</b>` : `<input data-kwh="${i}" id="imp-kwh-${i}" inputmode="decimal" autocomplete="off" value="${nf2.format(r.kwh)}" aria-label="kWh am ${fdate(r.date)}"> <b>kWh</b>`}<small>${fdateY(r.date)}${typeof r.solar === 'number' && (r.pre || 'home') === 'home' ? ` · ${r.solar} % Solar` : ''}${r.note ? ' · ' + esc(r.note) : ''}</small>${r.hint && r.st !== 'done' ? `<small${r.st === 'open' ? ' class="warn"' : ''}>${esc(r.hint)}</small>` : ''}</div>`
   + (r.st === 'done' ? `<div class="ok">${ic(r.cat)}${CAT[r.cat].n}<button type="button" data-undo="${i}">rückgängig</button></div>`
      : `<div class="cb">${CATS.map(c => `<button type="button" data-i="${i}" data-cat="${c.k}" style="--c:${c.c}" aria-pressed="${r.pre === c.k}" aria-label="${fk(r.kwh)} kWh am ${fdate(r.date)} als ${c.n}">${ic(c.k)}</button>`).join('')}</div>`) + '</div>').join('');
  const open = S.imp.filter(r => r.st === 'open').length, pre = S.imp.filter(r => r.st === 'open' && r.pre).length;
@@ -958,8 +1005,14 @@ async function takeRow(i, cat) {
 }
 $('impRows').onclick = async ev => {
  const u = ev.target.closest('button[data-undo]');
- if (u) { const r = S.imp[+u.dataset.undo]; if (r && r.id) { await remove(r.id); r.st = isDup(r) ? 'dup' : 'open'; delete r.id; renderImp(); } return; }
+ if (u) { const r = S.imp[+u.dataset.undo]; if (r && r.id) { await remove(r.id); check(r); delete r.id; renderImp(); } return; }
  const b = ev.target.closest('button[data-i]'); if (b) takeRow(+b.dataset.i, b.dataset.cat);
+};
+$('impRows').onchange = ev => {
+ const i = ev.target.dataset.kwh, r = i != null && S.imp[+i]; if (!r) return;
+ const v = Math.round(num(ev.target.value) * 100) / 100;
+ if (v > 0 && v < 1000) { r.kwh = v; check(r); } else toast('Bitte eine Zahl eingeben, zum Beispiel 19,3.');
+ setTimeout(renderImp, 200); // erst den Tipp auf einen Ort zu Ende führen, dann neu zeichnen
 };
 $('impBulk').onclick = async ev => {
  const b = ev.target.closest('button[data-bulk]'); if (!b) return;
@@ -1014,7 +1067,7 @@ async function copyText(t) {
  try { const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
 }
 $('copyBtn').onclick = async () => toast(await copyText(csv()) ? `${cur().entries.size} Einträge als Text kopiert.` : 'Kopieren wurde blockiert.');
-$('pasteBtn').onclick = () => { if (!ready()) return; impUI(); $('txtBox').open = true; openOv('imp'); };
+$('pasteBtn').onclick = () => { if (!ready()) return; if (!reading) resetImp(); impUI(); $('txtBox').open = true; openOv('imp'); };
 
 const catFrom = s => { s = String(s || '').trim().toLowerCase(); return CAT[s] ? s : (CATS.find(c => c.n.toLowerCase() === s) || {}).k || ({zuhause:'home', arbeit:'work', sonst:'other', unterwegs:'other'})[s]; };
 $('restore').onchange = async ev => {
@@ -1059,6 +1112,7 @@ function makeDemo() {
  return {entries:m, settings:{price:{home:'0,32', work:'0', other:'0,59'}, solar:'35', solarPrice:'0,08'}};
 }
 function setDemo(on) {
+ if (on && S.entries.size) return;
  S.demo = on ? makeDemo() : null;
  S.anchor = new Date(); S.showN = 30;
  refresh(); fillPrices(); snap();
@@ -1072,6 +1126,7 @@ function setMode() {
  const m = S.demo ? 'Beispieldaten' : {loading:'Verbinde …', cloud:'Speicher: Konto', local:APK ? 'Speicher: Handy' : 'Speicher: Gerät'}[S.mode];
  $('mode').textContent = m;
  $('demoNote').hidden = !S.demo;
+ $('trySec').hidden = !S.demo && (S.entries.size > 0 || loading()); // mit echten Einträgen braucht es kein Beispiel mehr
  $('demoBtn').textContent = S.demo ? 'Beispiel läuft' : 'Beispieldaten ansehen';
  $('demoBtn').disabled = !!S.demo;
  $('where').textContent = S.mode === 'cloud' ? 'Deine Einträge liegen privat in deinem Claude-Konto und sind auf jedem Gerät da, auf dem du dieses Ladebuch öffnest.'
@@ -1094,7 +1149,7 @@ function start(d) {
  if (typeof d.kwh === 'string') $('kwh').value = d.kwh;
  if (d.demo) S.demo = makeDemo();
  renderPrices(); refresh();
- connect(); initSample();
+ connect(); initSample(); impUI();
 }
 if (hot && hot.snapshot) hot.snapshot(() => ({kwh:$('kwh').value, sel:S.sel, per:S.per, anchor:iso(S.anchor), flt:S.flt, demo:!!S.demo}));
 if (hot && hot.ready) hot.ready(start); else start(hot && hot.data || {});

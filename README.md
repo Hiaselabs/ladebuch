@@ -3,6 +3,10 @@
 Lade-Tagebuch fürs Elektroauto: Ladung mit Datum und kWh eintragen, Ort antippen (Daheim, Arbeit, Sonstiges), fertig.
 Die Auswertung zeigt Monat, Jahr und Gesamt mit Anteilen, gestapelten Säulen, aufsummiertem Verlauf, Kosten und Solaranteil.
 
+## Ladungen aus Screenshots
+
+Unter „Aus Screenshot oder Text übernehmen“ lassen sich Screenshots der Liste aus der Lade-App wählen, auch mehrere auf einmal. Datum und kWh liest eine eingebaute Texterkennung direkt auf dem Gerät, auch ohne Internet. Der Ausschnitt aus dem Screenshot steht neben jedem Wert, der Wert lässt sich vor dem Übernehmen ändern. Was schon erfasst ist, wird markiert und nicht mit übernommen, auch wenn der eigene Eintrag gerundet ist (19 und 19,3 kWh).
+
 ## Android-App
 
 Neueste Version: **[Ladebuch.apk](https://github.com/Hiaselabs/ladebuch/releases/latest/download/Ladebuch.apk)** (alle Versionen unter [Releases](https://github.com/Hiaselabs/ladebuch/releases))
@@ -22,6 +26,7 @@ Läuft auch direkt im Browser: **https://hiaselabs.github.io/ladebuch/** (Eintr�
 | Ordner | Inhalt |
 | --- | --- |
 | `docs/index.html` | Die komplette App als eine HTML-Datei, läuft auch im Browser |
+| `docs/ocr/` | Texterkennung für Screenshots (Tesseract mit deutschem Modell, Apache-Lizenz 2.0) und die Auswertung in `ocr.js` |
 | `android/` | Android-Hülle (WebView), packt `docs/` als Assets in die APK |
 | `.github/workflows/android.yml` | Baut, signiert und veröffentlicht die APK |
 
